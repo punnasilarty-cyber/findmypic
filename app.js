@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { average, score, addUnique } from './match.js';
 import { pagePhotos } from './fb.js';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
+import { countTo, motionOn } from './fx.js';
 
 const MODELS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
 const $ = (id) => document.getElementById(id);
@@ -32,22 +33,31 @@ function route() {
   const name = location.hash.replace(/^#\/?/, '');
   // anything else (like a sign-in link's #access_token) shows the home page
   const page = PAGES.includes(name) ? name : '';
-  document.querySelectorAll('[data-page]').forEach((s) => (s.hidden = s.dataset.page !== page));
-  document.querySelectorAll('[data-route]').forEach((a) => a.removeAttribute('aria-current'));
-  document.querySelector(`[data-route="${page}"]`)?.setAttribute('aria-current', 'page');
+  const show = () => {
+    document.querySelectorAll('[data-page]').forEach((s) => (s.hidden = s.dataset.page !== page));
+    document.querySelectorAll('[data-route]').forEach((a) => a.removeAttribute('aria-current'));
+    document.querySelector(`[data-route="${page}"]`)?.setAttribute('aria-current', 'page');
+    scrollTo({ top: 0, behavior: 'instant' });
+  };
+  if (motionOn() && document.startViewTransition) document.startViewTransition(show);
+  else show();
   if (page !== 'search') stopCamera();
   if (page === '') loadStats();
   if (page === 'users' && isStaff) loadPeople();
-  scrollTo(0, 0);
 }
+// "how it works" scrolls down the home page; it is not a page of its own
+$('how-link').onclick = (e) => {
+  e.preventDefault();
+  $('how').scrollIntoView();
+};
 addEventListener('hashchange', route);
 
 async function loadStats() {
   const { data } = await sb.rpc('site_stats');
   const s = data?.[0];
   if (!s) return;
-  $('stat-photos').textContent = Number(s.photos).toLocaleString('th-TH');
-  $('stat-faces').textContent = Number(s.faces).toLocaleString('th-TH');
+  countTo($('stat-photos'), Number(s.photos));
+  countTo($('stat-faces'), Number(s.faces));
   $('stat-updated').textContent = date(s.updated_at);
 }
 
@@ -133,18 +143,6 @@ function askRemoval(photoId) {
   return el('div', { className: 'tools' }, button);
 }
 
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-function countUp(total) {
-  if (!total) return;
-  const start = performance.now();
-  const tick = (now) => {
-    const t = still.matches ? 1 : Math.max(0, Math.min(1, (now - start) / 600));
-    $('sure-title').textContent = `พบ ${Math.round(total * t)} รูป`;
-    if (t < 1) requestAnimationFrame(tick);
-  };
-  tick(start);
-}
-
 // rows from find_my_photos: { photo_id, name, fb_link, thumb_path, box, distance, sure }
 function renderResults(rows) {
   const card = (r) => {
@@ -155,9 +153,9 @@ function renderResults(rows) {
   const sure = rows.filter((r) => r.sure);
   const maybe = rows.filter((r) => !r.sure);
   $('results').hidden = false;
-  if (!sure.length) $('sure-title').textContent = 'ยังไม่พบรูปที่ตรงชัดเจน';
   $('sure').replaceChildren(...sure.map(card));
-  countUp(sure.length);
+  if (sure.length) countTo($('sure-title'), sure.length, (n) => `พบ ${n} รูป`);
+  else $('sure-title').textContent = 'ยังไม่พบรูปที่ตรงชัดเจน';
   $('maybe-box').hidden = !maybe.length;
   $('maybe-title').textContent = `อาจจะใช่ (${maybe.length})`;
   $('maybe').replaceChildren(...maybe.map(card));
@@ -553,6 +551,7 @@ function refreshButton() {
 }
 $('consent').onchange = () => {
   if (!$('consent').checked) stopCamera();
+  if (ready) status($('consent').checked ? 'กดเปิดกล้อง หรือเลือกรูปจากเครื่อง' : 'ติ๊กยินยอมเพื่อเริ่ม');
   refreshButton();
 };
 

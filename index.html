@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FindMyPic — หารูปกิจกรรมของฉัน</title>
   <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
-  <meta name="theme-color" content="#1d1d1f">
+  <meta name="theme-color" content="#16161a">
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-crowd" viewBox="0 0 80 50"><g fill="currentColor" stroke="none"><circle cx="18" cy="22" r="8"/><path d="M4 50c0-11 6-18 14-18s14 7 14 18z"/><circle cx="62" cy="22" r="8"/><path d="M48 50c0-11 6-18 14-18s14 7 14 18z"/><circle cx="40" cy="16" r="10"/><path d="M22 50c0-14 8-22 18-22s18 8 18 22z"/></g></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
     <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
@@ -33,39 +35,94 @@
   <main>
     <!-- หน้าหลัก -->
     <section data-page="" aria-labelledby="home-title">
-      <div class="hero">
-        <div>
-          <h1 id="home-title">หารูปกิจกรรม<br>ที่มีคุณอยู่ในนั้น</h1>
-          <p class="lead">ถ่ายหน้าตัวเองครั้งเดียว ระบบค้นจากรูปทุกกิจกรรมบนเพจโรงเรียนให้ ไม่ต้องเลื่อนหาทีละอัลบั้ม</p>
-          <a class="button primary" href="#/search">ค้นหารูปของฉัน</a>
+      <div class="show">
+        <div class="show-in">
+          <div class="pitch">
+            <p class="org"><img src="logo.png" alt="">โรงเรียนสังขะวิทยาคม</p>
+            <h1 id="home-title"><span>ค้นหารูป</span><span class="gold">ของคุณ</span><span class="sub">จากทุกกิจกรรมในคลัง</span></h1>
+            <p class="lead">สแกนใบหน้าครั้งเดียว ระบบหารูปที่มีคุณให้ ไม่ต้องเลื่อนหาทีละอัลบั้ม</p>
+            <div class="row">
+              <a class="button primary big pulse" href="#/search"><svg aria-hidden="true"><use href="#i-camera"/></svg>เริ่มค้นหารูป</a>
+              <a class="button ghost big" href="#how" id="how-link">ดูวิธีใช้</a>
+            </div>
+            <button type="button" class="fx-toggle" id="fx-toggle" aria-pressed="false">เอฟเฟกต์เคลื่อนไหว</button>
+          </div>
+          <div class="wall" aria-hidden="true">
+            <div class="tilt">
+            <div class="col up"><span class="shot t1"><svg><use href="#i-crowd"/></svg></span><span class="shot t4"><svg><use href="#i-crowd"/></svg></span><span class="shot t2"><svg><use href="#i-crowd"/></svg></span><span class="shot t5"><svg><use href="#i-crowd"/></svg></span><span class="shot t1"><svg><use href="#i-crowd"/></svg></span><span class="shot t4"><svg><use href="#i-crowd"/></svg></span><span class="shot t2"><svg><use href="#i-crowd"/></svg></span><span class="shot t5"><svg><use href="#i-crowd"/></svg></span></div>
+            <div class="col down"><span class="shot t5"><svg><use href="#i-crowd"/></svg></span><span class="shot t3 you"><svg><use href="#i-crowd"/></svg></span><span class="shot t1"><svg><use href="#i-crowd"/></svg></span><span class="shot t4"><svg><use href="#i-crowd"/></svg></span><span class="shot t5"><svg><use href="#i-crowd"/></svg></span><span class="shot t3 you"><svg><use href="#i-crowd"/></svg></span><span class="shot t1"><svg><use href="#i-crowd"/></svg></span><span class="shot t4"><svg><use href="#i-crowd"/></svg></span></div>
+            <div class="col up slow"><span class="shot t2"><svg><use href="#i-crowd"/></svg></span><span class="shot t5"><svg><use href="#i-crowd"/></svg></span><span class="shot t4"><svg><use href="#i-crowd"/></svg></span><span class="shot t1"><svg><use href="#i-crowd"/></svg></span><span class="shot t2"><svg><use href="#i-crowd"/></svg></span><span class="shot t5"><svg><use href="#i-crowd"/></svg></span><span class="shot t4"><svg><use href="#i-crowd"/></svg></span><span class="shot t1"><svg><use href="#i-crowd"/></svg></span></div>
+            </div>
+            <span class="beam"></span>
+            <span class="tag">ภาพประกอบ</span>
+          </div>
         </div>
-        <dl class="stats" aria-live="polite">
-          <div><dt>รูปในคลัง</dt><dd id="stat-photos">–</dd></div>
-          <div><dt>ใบหน้าที่ค้นได้</dt><dd id="stat-faces">–</dd></div>
-          <div><dt>อัปเดตล่าสุด</dt><dd id="stat-updated">–</dd></div>
-        </dl>
+        <div class="ribbon" aria-hidden="true"><div><span>สแกนครั้งเดียว</span><span>เจอรูปกิจกรรมของคุณ</span><span>ภาพใบหน้าไม่ออกจากเครื่อง</span><span>โรงเรียนสังขะวิทยาคม</span><span>สแกนครั้งเดียว</span><span>เจอรูปกิจกรรมของคุณ</span><span>ภาพใบหน้าไม่ออกจากเครื่อง</span><span>โรงเรียนสังขะวิทยาคม</span></div></div>
       </div>
 
-      <h2>ใช้งานอย่างไร</h2>
+      <dl class="stats" aria-live="polite" data-reveal>
+        <div><dt>รูปในคลัง</dt><dd id="stat-photos">–</dd></div>
+        <div><dt>ใบหน้าที่ค้นได้</dt><dd id="stat-faces">–</dd></div>
+        <div><dt>อัปเดตล่าสุด</dt><dd id="stat-updated">–</dd></div>
+      </dl>
+
+      <h2 class="big-title" id="how" data-reveal>ใช้งาน <em>3 ขั้นตอน</em></h2>
       <ol class="steps">
-        <li><b>ยินยอมและเปิดกล้อง</b><span>ใช้กล้องหน้าของมือถือหรือคอมพิวเตอร์</span></li>
-        <li><b>มองกล้อง</b><span>ระบบสแกนเองเมื่อเห็นหน้าชัด ภาพไม่ถูกอัปโหลด</span></li>
-        <li><b>ดูรูปของคุณ</b><span>กดรูปเพื่อเปิดโพสต์ต้นฉบับบน Facebook</span></li>
+        <li data-reveal><b>ยินยอมแล้วเปิดกล้อง</b><span>ใช้กล้องหน้าของมือถือหรือคอมพิวเตอร์ หรือเลือกรูปจากเครื่อง</span></li>
+        <li data-reveal><b>มองกล้อง</b><span>ระบบสแกนเองเมื่อเห็นหน้าชัด</span></li>
+        <li data-reveal><b>ดูรูปของคุณ</b><span>มีวงกลมบอกว่าคุณอยู่ตรงไหน กดรูปเพื่อเปิดดูต้นฉบับ</span></li>
       </ol>
-      <p class="note">ภาพจากกล้องใช้อ่านใบหน้าในเครื่องของคุณเท่านั้น อ่านเพิ่มที่ <a href="privacy.html">ความเป็นส่วนตัว</a></p>
+
+      <h2 class="big-title" data-reveal>ข้อมูลของคุณ <em>ถูกดูแลอย่างไร</em></h2>
+      <div class="assure">
+        <article data-reveal><svg aria-hidden="true"><use href="#i-shield"/></svg><b>ภาพใบหน้าไม่ออกจากเครื่อง</b><span>อ่านใบหน้าในเบราว์เซอร์ของคุณ</span></article>
+        <article data-reveal><svg aria-hidden="true"><use href="#i-face"/></svg><b>ส่งไปเฉพาะตัวเลข 128 ค่า</b><span>ใช้ค้นหาแล้วไม่ถูกบันทึก</span></article>
+        <article data-reveal><svg aria-hidden="true"><use href="#i-users"/></svg><b>ขอลบรูปได้</b><span>แอดมินเป็นผู้ตรวจคำขอ <a href="privacy.html">อ่านนโยบาย</a></span></article>
+      </div>
+
+      <h2 data-reveal>คำถามที่พบบ่อย</h2>
+      <div class="faq" data-reveal>
+        <details>
+          <summary>รูปใบหน้าของฉันถูกเก็บไว้ไหม</summary>
+          <p>ไม่ ภาพจากกล้องหรือรูปที่เลือกถูกอ่านในเครื่องของคุณ ระบบส่งเฉพาะตัวเลขลักษณะใบหน้าไปค้น และไม่บันทึกตัวเลขนั้น</p>
+        </details>
+        <details>
+          <summary>รูปในคลังมาจากไหน</summary>
+          <p>จากเพจ Facebook ของโรงเรียน และรูปกิจกรรมที่แอดมินอัปโหลด ระบบเก็บเป็นรูปย่อพร้อมตัวเลขลักษณะใบหน้าของคนในรูป</p>
+        </details>
+        <details>
+          <summary>ไม่อยากให้รูปของฉันอยู่ในระบบ ทำอย่างไร</summary>
+          <p>กด "แจ้งลบรูปนี้" ใต้รูปในผลค้นหา หรือติดต่อแอดมินเพจโรงเรียน แอดมินจะตรวจคำขอ</p>
+        </details>
+        <details>
+          <summary>ค้นแล้วไม่เจอรูป</summary>
+          <p>ลองในที่สว่าง มองตรง ไม่มีของบังหน้า และเปิดดูหัวข้อ "อาจจะใช่" รูปที่หน้าเล็ก มืด หรือหันข้างมากอาจค้นไม่เจอ</p>
+        </details>
+        <details>
+          <summary>ใครจัดการคลังรูปได้</summary>
+          <p>เฉพาะแอดมินที่ได้รับสิทธิ์เท่านั้น บุคคลทั่วไปเพิ่มหรือลบรูปไม่ได้</p>
+        </details>
+      </div>
+
+      <div class="finale" data-reveal>
+        <div class="emblem" aria-hidden="true"><img src="logo.png" alt=""></div>
+        <h2>รูปของคุณรออยู่</h2>
+        <a class="button dark big" href="#/search">เริ่มค้นหาเลย</a>
+      </div>
     </section>
 
     <!-- ค้นหาใบหน้า -->
     <section data-page="search" aria-labelledby="find-title" hidden>
       <div class="scanner">
-        <div class="stage" id="stage">
-          <svg class="face" aria-hidden="true"><use href="#i-face"/></svg>
-          <video id="video" autoplay muted playsinline hidden></video>
-          <span class="scan" aria-hidden="true"></span>
-          <span class="guide" id="guide" hidden aria-hidden="true"></span>
-        </div>
+          <div class="stage" id="stage">
+            <svg class="face" aria-hidden="true"><use href="#i-face"/></svg>
+            <video id="video" autoplay muted playsinline hidden></video>
+            <span class="scan" aria-hidden="true"></span>
+            <span class="guide" id="guide" hidden aria-hidden="true"></span>
+          </div>
         <div class="actions">
           <h1 id="find-title">ค้นหาใบหน้า</h1>
+          <p class="safe">ภาพใบหน้าของคุณถูกอ่านในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลดหรือบันทึก <a href="privacy.html">รายละเอียด</a></p>
           <label class="check">
             <input type="checkbox" id="consent">
             <span>ฉันยินยอมให้สแกนใบหน้าของฉันเพื่อค้นหารูป และจะไม่ใช้ค้นหาคนอื่น</span>
@@ -78,7 +135,7 @@
             </label>
           </div>
           <p id="status" role="status" aria-live="polite">กำลังโหลดตัวอ่านใบหน้า…</p>
-          <p class="note">ภาพจากกล้องหรือรูปที่เลือกใช้อ่านใบหน้าในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลดหรือบันทึก ใช้รูปที่เห็นหน้าคุณชัด ๆ คนเดียว</p>
+          <p class="note">ถ้าเลือกรูปจากเครื่อง ใช้รูปที่เห็นหน้าคุณชัด ๆ คนเดียว</p>
         </div>
       </div>
 
@@ -156,11 +213,18 @@
     </section>
   </main>
 
-  <footer>ทำโดย Punnasin Namwat · <a href="privacy.html">ความเป็นส่วนตัว</a></footer>
+  <footer>
+    <div>
+      <p><b>FindMyPic · โรงเรียนสังขะวิทยาคม</b></p>
+      <p>จัดทำโดย Punnasin Namwat · <a href="privacy.html">ความเป็นส่วนตัว</a></p>
+      <p class="draft">ฉบับทดลอง อยู่ระหว่างรอโรงเรียนตรวจสอบก่อนเปิดใช้จริง</p>
+    </div>
+  </footer>
 
   <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"
           integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA"
           crossorigin="anonymous"></script>
+  <script type="module" src="fx.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
