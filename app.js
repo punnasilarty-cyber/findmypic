@@ -74,7 +74,10 @@ async function loadStats() {
 
 // --- face reading ---
 async function loadModels() {
-  const { nets } = faceapi;
+  const { nets, tf } = faceapi;
+  // Brave and some phones block WebGL; tfjs then falls to wasm, whose files we do not ship. CPU is slower but always works.
+  if (!(await tf.setBackend('webgl').catch(() => false))) await tf.setBackend('cpu');
+  await tf.ready();
   await Promise.all([
     nets.ssdMobilenetv1.loadFromUri(MODELS),
     nets.faceLandmark68Net.loadFromUri(MODELS),
