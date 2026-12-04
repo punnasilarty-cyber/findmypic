@@ -778,8 +778,17 @@ $('consent').onchange = () => {
     $('results').hidden = true;
   }
   hud($('consent').checked ? 2 : 1, $('consent').checked ? 'พร้อมสแกน' : 'รอเริ่มสแกน');
-  if (ready) status($('consent').checked ? 'กดเปิดกล้อง หรือเลือกรูปจากเครื่อง' : 'ติ๊กยินยอมเพื่อเริ่ม');
+  if (ready) status($('consent').checked ? 'กดเปิดกล้อง หรือเลือกรูปจากเครื่อง' : 'เปิดสวิตช์ยินยอมเพื่อเริ่ม');
   refreshButton();
+};
+
+// the idle frame is a big shortcut: open the camera, or point at the consent switch
+$('stage').onclick = () => {
+  if ($('stage').matches('.live, .still, .busy')) return;
+  if (!$('find').disabled) return $('find').click();
+  if ($('consent').checked) return;
+  $('consent').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  $('consent').focus({ preventScroll: true });
 };
 
 $('find').onclick = async () => {
@@ -826,7 +835,7 @@ for (let attempt = 1; !ready; attempt++) {
     ready = true;
     busy(false);
     refreshButton();
-    status($('consent').checked ? 'พร้อมแล้ว กดเปิดกล้อง หรือเลือกรูปจากเครื่อง' : 'พร้อมแล้ว ติ๊กยินยอมเพื่อเริ่ม');
+    status($('consent').checked ? 'พร้อมแล้ว กดเปิดกล้อง หรือเลือกรูปจากเครื่อง' : 'พร้อมแล้ว เปิดสวิตช์ยินยอมเพื่อเริ่ม');
     $('reader-note').textContent = 'ตัวอ่านใบหน้าพร้อมแล้ว เพิ่มรูปได้';
   } catch (error) {
     console.error(error);

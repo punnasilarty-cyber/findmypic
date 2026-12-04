@@ -460,3 +460,51 @@ progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-c
 
 #google { width: 100%; justify-content: center; }
 #album-name { min-height: 44px; padding: 6px 12px; margin-bottom: 10px; font: inherit; border: 1.5px solid #bdb9aa; border-radius: 10px; background: #fff; color: var(--text); }
+
+/* two plain steps: a switch, then two big choices */
+.actions { gap: 10px; }
+.sublead { margin: -6px 0 6px; color: #c9c8d0; }
+.todo { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-weight: 700; color: #fff; }
+.todo b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--yellow); color: var(--black); font-size: 14px; }
+.actions .check, .actions .check:not(:has(input:checked)) { display: flex; align-items: center; gap: 16px; margin: 0; padding: 14px 18px; border-radius: 16px; border: 2px solid var(--yellow); background: rgba(247, 198, 0, 0.08); }
+.actions .check:has(input:checked) { background: rgba(247, 198, 0, 0.16); }
+.actions .check:not(:has(input:checked))::before { content: none; }
+.actions .check span { flex: 1; font-size: 15px; }
+.actions .check input { appearance: none; flex: none; width: 56px; height: 32px; margin: 0; border-radius: 99px; cursor: pointer;
+  background: radial-gradient(circle closest-side, #fff 88%, transparent) 3px 50% / 26px 26px no-repeat, #55545e; transition: background-position 0.25s var(--ease), background-color 0.25s; }
+.actions .check input:checked { background-position: 27px 50%, 0 0; background-color: var(--yellow-deep); }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.choices .upload { display: grid; }
+.actions .choices #find, .actions .choices .upload span {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; min-height: 132px;
+  box-sizing: border-box; padding: 16px 10px; border-radius: 18px; font-size: 18px; text-align: center; transition: translate 0.2s var(--ease), opacity 0.2s; }
+.actions .choices #find:not(:disabled):hover, .actions .choices .upload input:not(:disabled) + span:hover { translate: 0 -4px; }
+.choices #find::before, .choices .upload span::before { content: ''; width: 36px; height: 36px; background: currentColor; }
+.choices .upload span::before { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'/%3E%3Ccircle cx='15.5' cy='9' r='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.choices #find::after, .choices .upload span::after { font-size: 12px; font-weight: 400; }
+.choices #find::after { content: 'ระบบสแกนให้เอง'; }
+.scanner:has(.stage.live) .choices #find::after { content: 'กดได้เลยไม่ต้องรอ'; }
+.choices .upload span::after { content: 'เห็นหน้าชัด คนเดียว'; }
+/* not yet usable: dimmed, still recognisably the same buttons */
+.actions .choices .button:disabled { background: rgba(247, 198, 0, 0.14); border-color: rgba(247, 198, 0, 0.3); color: #b6a86a; }
+.actions .choices .upload input:disabled + span { background: transparent; border: 1.5px dashed rgba(255, 255, 255, 0.25); color: #8f8e98; }
+.actions #status { display: flex; align-items: center; gap: 10px; margin: 4px 0; padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 15px; }
+.actions #status::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); }
+.actions .safe { border: 0; background: none; padding: 0; font-size: 13px; color: #a9a8b0; }
+
+/* idle frame: says what to do, and doubles as the camera button */
+.viewer { align-self: center; }
+.stage:not(.live, .still, .busy) { cursor: pointer; background: radial-gradient(circle at 50% 45%, #2c2818, #15151a 70%); transition: border-color 0.2s, box-shadow 0.2s; }
+.stage:not(.live, .still, .busy):hover { border-color: var(--yellow); box-shadow: 0 0 60px rgba(247, 198, 0, 0.3); }
+.stage:not(.live, .still, .busy) .face { opacity: 1; translate: 0 -8%; }
+.stage .cue { position: absolute; left: 50%; bottom: 17%; translate: -50%; white-space: nowrap; padding: 9px 20px; border-radius: 99px; pointer-events: none;
+  background: rgba(15, 15, 18, 0.85); border: 1px solid rgba(247, 198, 0, 0.5); color: #fff; font-size: 15px; font-weight: 700; }
+.stage:is(.live, .still, .busy) .cue { display: none; }
+.cue::after { content: 'เปิดสวิตช์ยินยอมก่อน'; }
+.scanner:has(#consent:checked) .cue { background: var(--yellow); border-color: var(--yellow); color: var(--black); }
+.scanner:has(#consent:checked) .cue::after { content: 'แตะเพื่อเปิดกล้อง'; }
+.scanner:has(#consent:checked):has(#find:disabled) .cue::after { content: 'รอสักครู่'; }
+.stage:not(.live, .still, .busy) .readout { display: none; }
+.tips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tips li { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px; border: 0; background: rgba(255, 255, 255, 0.06); color: #e4e3ea; font-size: 13px; text-align: center; }
+.tips svg { width: 24px; height: 24px; fill: none; stroke: var(--yellow); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
