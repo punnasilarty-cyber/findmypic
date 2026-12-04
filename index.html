@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FindMyPic — หารูปกิจกรรมของฉัน</title>
+  <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
+  <meta name="theme-color" content="#1d1d1f">
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.5 3.5 5.2"/></symbol>
+  </svg>
+
+  <header class="top">
+    <a class="brand" href="#/">
+      <span class="mark" aria-hidden="true"><svg><use href="#i-face"/></svg></span>
+      <span><b>FindMyPic</b><small id="school"></small></span>
+    </a>
+    <nav class="menu" aria-label="เมนูหลัก">
+      <a href="#/" data-route=""><svg aria-hidden="true"><use href="#i-home"/></svg>หน้าหลัก</a>
+      <a href="#/search" data-route="search"><svg aria-hidden="true"><use href="#i-face"/></svg>ค้นหาใบหน้า</a>
+      <a href="#/admin" data-route="admin"><svg aria-hidden="true"><use href="#i-shield"/></svg>แอดมิน</a>
+      <a href="#/users" data-route="users" data-staff hidden><svg aria-hidden="true"><use href="#i-users"/></svg>ผู้ใช้</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- หน้าหลัก -->
+    <section data-page="" aria-labelledby="home-title">
+      <div class="hero">
+        <div>
+          <h1 id="home-title">หารูปกิจกรรม<br>ที่มีคุณอยู่ในนั้น</h1>
+          <p class="lead">ถ่ายหน้าตัวเองครั้งเดียว ระบบค้นจากรูปทุกกิจกรรมบนเพจโรงเรียนให้ ไม่ต้องเลื่อนหาทีละอัลบั้ม</p>
+          <a class="button primary" href="#/search">ค้นหารูปของฉัน</a>
+        </div>
+        <dl class="stats" aria-live="polite">
+          <div><dt>รูปในคลัง</dt><dd id="stat-photos">–</dd></div>
+          <div><dt>ใบหน้าที่ค้นได้</dt><dd id="stat-faces">–</dd></div>
+          <div><dt>อัปเดตล่าสุด</dt><dd id="stat-updated">–</dd></div>
+        </dl>
+      </div>
+
+      <h2>ใช้งานอย่างไร</h2>
+      <ol class="steps">
+        <li><b>ยินยอมและเปิดกล้อง</b><span>ใช้กล้องหน้าของมือถือหรือคอมพิวเตอร์</span></li>
+        <li><b>มองกล้อง</b><span>ระบบสแกนเองเมื่อเห็นหน้าชัด ภาพไม่ถูกอัปโหลด</span></li>
+        <li><b>ดูรูปของคุณ</b><span>กดรูปเพื่อเปิดโพสต์ต้นฉบับบน Facebook</span></li>
+      </ol>
+      <p class="note">ภาพจากกล้องใช้อ่านใบหน้าในเครื่องของคุณเท่านั้น อ่านเพิ่มที่ <a href="privacy.html">ความเป็นส่วนตัว</a></p>
+    </section>
+
+    <!-- ค้นหาใบหน้า -->
+    <section data-page="search" aria-labelledby="find-title" hidden>
+      <div class="scanner">
+        <div class="stage" id="stage">
+          <svg class="face" aria-hidden="true"><use href="#i-face"/></svg>
+          <video id="video" autoplay muted playsinline hidden></video>
+          <span class="scan" aria-hidden="true"></span>
+          <span class="guide" id="guide" hidden aria-hidden="true"></span>
+        </div>
+        <div class="actions">
+          <h1 id="find-title">ค้นหาใบหน้า</h1>
+          <label class="check">
+            <input type="checkbox" id="consent">
+            <span>ฉันยินยอมให้สแกนใบหน้าของฉันเพื่อค้นหารูป และจะไม่ใช้ค้นหาคนอื่น</span>
+          </label>
+          <div class="row">
+            <button id="find" class="button primary" disabled>เปิดกล้อง</button>
+            <label class="upload quiet">
+              <input type="file" id="selfie" accept="image/*" disabled>
+              <span>หรือเลือกรูปจากเครื่อง</span>
+            </label>
+          </div>
+          <p id="status" role="status" aria-live="polite">กำลังโหลดตัวอ่านใบหน้า…</p>
+          <p class="note">ภาพจากกล้องหรือรูปที่เลือกใช้อ่านใบหน้าในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลดหรือบันทึก ใช้รูปที่เห็นหน้าคุณชัด ๆ คนเดียว</p>
+        </div>
+      </div>
+
+      <section id="results" hidden>
+        <h2 id="sure-title"></h2>
+        <div id="sure" class="grid found"></div>
+        <details id="maybe-box">
+          <summary id="maybe-title"></summary>
+          <div id="maybe" class="grid found"></div>
+        </details>
+      </section>
+    </section>
+
+    <!-- แอดมิน -->
+    <section data-page="admin" aria-labelledby="admin-title" hidden>
+      <h1 id="admin-title">แอดมิน</h1>
+      <form id="login" class="card">
+        <label for="email">อีเมลแอดมิน</label>
+        <div class="row">
+          <input type="email" id="email" required autocomplete="email">
+          <button class="button primary">ส่งลิงก์เข้าสู่ระบบ</button>
+        </div>
+        <p id="login-status" class="note" role="status" aria-live="polite">ระบบจะส่งลิงก์เข้าสู่ระบบไปที่อีเมล ไม่ต้องใช้รหัสผ่าน</p>
+      </form>
+
+      <div id="signed" hidden>
+        <p class="who"><span id="who"></span> <button type="button" class="button" id="logout">ออกจากระบบ</button></p>
+
+        <div data-staff hidden>
+          <div class="cards">
+            <form id="sync" class="card">
+              <h2>ดึงรูปจากเพจ Facebook</h2>
+              <label for="token">Page access token ของเพจโรงเรียน</label>
+              <div class="row">
+                <input type="password" id="token" autocomplete="off" spellcheck="false">
+                <button class="button primary" id="sync-button" disabled>ดึงรูป</button>
+              </div>
+              <p class="note">ใช้ครั้งนี้ครั้งเดียว ไม่ถูกบันทึก ห้ามส่งโทเคนให้ใคร</p>
+              <p id="sync-status" role="status" aria-live="polite"></p>
+            </form>
+            <div class="card">
+              <h2>อัปโหลดรูปกิจกรรม</h2>
+              <p class="note">เลือกได้หลายรูป ระบบอ่านใบหน้าในเครื่องนี้แล้วเก็บรูปย่อขึ้นคลาวด์</p>
+              <label class="upload">
+                <input type="file" id="files" accept="image/*" multiple disabled>
+                <span>เลือกรูป</span>
+              </label>
+              <p id="upload-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+
+          <h2>คำขอลบรูป <span class="count" id="req-count"></span></h2>
+          <div id="requests" class="list"></div>
+
+          <h2>คลังรูป <span class="count" id="count"></span></h2>
+          <div id="library" class="grid small"></div>
+          <p><button type="button" class="button" id="more" hidden>แสดงเพิ่ม</button></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ผู้ใช้ -->
+    <section data-page="users" aria-labelledby="users-title" hidden>
+      <h1 id="users-title">ผู้ใช้และแอดมิน</h1>
+      <form id="add-admin" class="card">
+        <label for="admin-email">เพิ่มแอดมินด้วยอีเมล</label>
+        <div class="row">
+          <input type="email" id="admin-email" required autocomplete="off">
+          <button class="button primary">เพิ่มแอดมิน</button>
+        </div>
+        <p id="admin-status" class="note" role="status" aria-live="polite">คนที่เพิ่มจะเข้าเมนูแอดมินได้หลังเข้าสู่ระบบด้วยอีเมลนี้</p>
+      </form>
+      <div id="people" class="list"></div>
+      <p class="note" id="users-note">ต้องเป็นแอดมินจึงจะดูหน้านี้ได้</p>
+    </section>
+  </main>
+
+  <footer>ทำโดย Punnasin Namwat · <a href="privacy.html">ความเป็นส่วนตัว</a></footer>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"
+          integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA"
+          crossorigin="anonymous"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

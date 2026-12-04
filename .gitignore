@@ -1,0 +1,5 @@
+node_modules/
+.claude/settings.local.json
+# old designs stay on this machine only
+backup/
+.env*
