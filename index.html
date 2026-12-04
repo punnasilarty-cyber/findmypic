@@ -28,7 +28,6 @@
       <a href="#/" data-route=""><svg aria-hidden="true"><use href="#i-home"/></svg>หน้าหลัก</a>
       <a href="#/search" data-route="search"><svg aria-hidden="true"><use href="#i-face"/></svg>ค้นหาใบหน้า</a>
       <a href="#/admin" data-route="admin"><svg aria-hidden="true"><use href="#i-shield"/></svg>แอดมิน</a>
-      <a href="#/users" data-route="users" data-staff hidden><svg aria-hidden="true"><use href="#i-users"/></svg>ผู้ใช้</a>
     </nav>
   </header>
 
@@ -45,7 +44,6 @@
               <a class="button primary big pulse" href="#/search"><svg aria-hidden="true"><use href="#i-camera"/></svg>เริ่มค้นหารูป</a>
               <a class="button ghost big" href="#how" id="how-link">ดูวิธีใช้</a>
             </div>
-            <button type="button" class="fx-toggle" id="fx-toggle" aria-pressed="false">เอฟเฟกต์เคลื่อนไหว</button>
           </div>
           <div class="wall" aria-hidden="true">
             <div class="tilt">
@@ -113,16 +111,36 @@
 
     <!-- ค้นหาใบหน้า -->
     <section data-page="search" aria-labelledby="find-title" hidden>
-      <div class="scanner">
+      <div class="scanner" id="scanner" data-phase="1">
+          <ol class="phases" aria-hidden="true"><li>ยินยอม</li><li>จับใบหน้า</li><li>วิเคราะห์</li><li>ค้นคลังรูป</li></ol>
+          <div class="viewer">
           <div class="stage" id="stage">
+            <span class="radar" aria-hidden="true"></span>
             <svg class="face" aria-hidden="true"><use href="#i-face"/></svg>
             <video id="video" autoplay muted playsinline hidden></video>
+            <img id="shot" alt="รูปที่คุณเลือก" hidden>
+            <canvas id="mesh" aria-hidden="true"></canvas>
+            <svg class="rings" viewBox="0 0 200 200" aria-hidden="true">
+              <circle class="r1" cx="100" cy="100" r="92"/>
+              <circle class="r2" cx="100" cy="100" r="80"/>
+              <circle class="progress" cx="100" cy="100" r="86" pathLength="100"/>
+            </svg>
+            <span class="corners" aria-hidden="true"></span>
+            <span class="readout" id="readout" aria-hidden="true">รอเริ่มสแกน</span>
             <span class="scan" aria-hidden="true"></span>
             <span class="guide" id="guide" hidden aria-hidden="true"></span>
+            <span class="tele left" id="tele-points" aria-hidden="true"></span>
+            <span class="tele right" id="tele-frames" aria-hidden="true"></span>
+          </div>
+          <ul class="tips" aria-label="เคล็ดลับให้สแกนติด"><li>อยู่ที่สว่าง</li><li>มองตรง</li><li>ถอดหน้ากาก</li></ul>
+          <figure class="signature" id="signature-box" aria-hidden="true" hidden>
+            <div id="signature"></div>
+            <figcaption>ลายเซ็นใบหน้า 128 ค่าของคุณ ส่งไปค้นแค่นี้ ไม่ส่งรูป</figcaption>
+          </figure>
           </div>
         <div class="actions">
           <h1 id="find-title">ค้นหาใบหน้า</h1>
-          <p class="safe">ภาพใบหน้าของคุณถูกอ่านในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลดหรือบันทึก <a href="privacy.html">รายละเอียด</a></p>
+          <p class="safe">ภาพใบหน้าของคุณถูกอ่านในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลดหรือบันทึก <a class="nowrap" href="privacy.html">รายละเอียด</a></p>
           <label class="check">
             <input type="checkbox" id="consent">
             <span>ฉันยินยอมให้สแกนใบหน้าของฉันเพื่อค้นหารูป และจะไม่ใช้ค้นหาคนอื่น</span>
@@ -135,28 +153,32 @@
             </label>
           </div>
           <p id="status" role="status" aria-live="polite">กำลังโหลดตัวอ่านใบหน้า…</p>
+          <button type="button" class="button primary" id="reload-models" hidden>ลองโหลดใหม่</button>
           <p class="note">ถ้าเลือกรูปจากเครื่อง ใช้รูปที่เห็นหน้าคุณชัด ๆ คนเดียว</p>
         </div>
+        <section id="results" hidden>
+          <h2 id="sure-title"></h2>
+          <ul id="albums" aria-label="อัลบั้มที่พบ"></ul>
+          <div id="sure" class="grid found"></div>
+          <details id="maybe-box">
+            <summary id="maybe-title"></summary>
+            <div id="maybe" class="grid found"></div>
+          </details>
+        </section>
       </div>
 
-      <section id="results" hidden>
-        <h2 id="sure-title"></h2>
-        <div id="sure" class="grid found"></div>
-        <details id="maybe-box">
-          <summary id="maybe-title"></summary>
-          <div id="maybe" class="grid found"></div>
-        </details>
-      </section>
     </section>
 
     <!-- แอดมิน -->
     <section data-page="admin" aria-labelledby="admin-title" hidden>
       <h1 id="admin-title">แอดมิน</h1>
       <form id="login" class="card">
+        <button type="button" class="button primary big" id="google">เข้าสู่ระบบด้วย Google</button>
+        <p class="note">ใช้บัญชี Google ที่อีเมลตรงกับอีเมลแอดมิน · หรือรับลิงก์ทางอีเมล</p>
         <label for="email">อีเมลแอดมิน</label>
         <div class="row">
           <input type="email" id="email" required autocomplete="email">
-          <button class="button primary">ส่งลิงก์เข้าสู่ระบบ</button>
+          <button class="button">ส่งลิงก์เข้าสู่ระบบ</button>
         </div>
         <p id="login-status" class="note" role="status" aria-live="polite">ระบบจะส่งลิงก์เข้าสู่ระบบไปที่อีเมล ไม่ต้องใช้รหัสผ่าน</p>
       </form>
@@ -165,51 +187,96 @@
         <p class="who"><span id="who"></span> <button type="button" class="button" id="logout">ออกจากระบบ</button></p>
 
         <div data-staff hidden>
-          <div class="cards">
-            <form id="sync" class="card">
-              <h2>ดึงรูปจากเพจ Facebook</h2>
-              <label for="token">Page access token ของเพจโรงเรียน</label>
-              <div class="row">
-                <input type="password" id="token" autocomplete="off" spellcheck="false">
-                <button class="button primary" id="sync-button" disabled>ดึงรูป</button>
-              </div>
-              <p class="note">ใช้ครั้งนี้ครั้งเดียว ไม่ถูกบันทึก ห้ามส่งโทเคนให้ใคร</p>
-              <p id="sync-status" role="status" aria-live="polite"></p>
-            </form>
+          <div class="tabs" id="tabs">
+            <button type="button" data-tab="overview" aria-pressed="true">ภาพรวม</button>
+            <button type="button" data-tab="add" aria-pressed="false">เพิ่มรูป</button>
+            <button type="button" data-tab="photos" aria-pressed="false">คลังรูป</button>
+            <button type="button" data-tab="requests" aria-pressed="false">คำขอลบ <span class="badge" id="req-badge" hidden></span></button>
+            <button type="button" data-tab="users" aria-pressed="false">ผู้ใช้</button>
+          </div>
+
+          <div data-panel="overview">
+            <dl class="kpis" id="kpis"></dl>
             <div class="card">
-              <h2>อัปโหลดรูปกิจกรรม</h2>
-              <p class="note">เลือกได้หลายรูป ระบบอ่านใบหน้าในเครื่องนี้แล้วเก็บรูปย่อขึ้นคลาวด์</p>
-              <label class="upload">
-                <input type="file" id="files" accept="image/*" multiple disabled>
-                <span>เลือกรูป</span>
-              </label>
-              <p id="upload-status" role="status" aria-live="polite"></p>
+              <h2>การค้นหา 7 วันล่าสุด</h2>
+              <p class="note" id="search-note"></p>
+              <ul class="bars" id="days"></ul>
+            </div>
+            <p><button type="button" class="button" id="reload">โหลดข้อมูลใหม่</button> <span class="note" id="loaded-at"></span></p>
+          </div>
+
+          <div data-panel="add" hidden>
+            <p class="safe"><span id="reader-note" role="status">กำลังโหลดตัวอ่านใบหน้า… ปุ่มดึงรูปและเลือกรูปจะกดได้เมื่อโหลดเสร็จ</span>
+              <button type="button" class="button small" id="reload-reader" hidden>ลองโหลดใหม่</button></p>
+            <div class="cards">
+              <form id="sync" class="card">
+                <h2>ดึงรูปจากเพจ Facebook</h2>
+                <label for="token">Page access token ของเพจโรงเรียน</label>
+                <div class="row">
+                  <input type="password" id="token" autocomplete="off" spellcheck="false">
+                  <button class="button primary" id="sync-button" disabled>ดึงรูป</button>
+                </div>
+                <p class="note">ใช้ครั้งนี้ครั้งเดียว ไม่ถูกบันทึก ห้ามส่งโทเคนให้ใคร</p>
+                <p id="sync-status" role="status" aria-live="polite"></p>
+              </form>
+              <div class="card">
+                <h2>อัปโหลดรูปกิจกรรม</h2>
+                <p class="note">เลือกได้หลายรูป ระบบอ่านใบหน้าในเครื่องนี้แล้วเก็บรูปย่อขึ้นคลาวด์ ระหว่างทำอย่าปิดหน้านี้</p>
+                <label for="album-name">ชื่ออัลบั้ม (ไม่บังคับ)</label>
+                <input type="text" id="album-name" maxlength="120" autocomplete="off">
+                <label class="upload">
+                  <input type="file" id="files" accept="image/*" multiple disabled>
+                  <span>เลือกรูป</span>
+                </label>
+                <progress id="upload-progress" hidden></progress>
+                <p id="upload-status" role="status" aria-live="polite"></p>
+              </div>
             </div>
           </div>
 
-          <h2>คำขอลบรูป <span class="count" id="req-count"></span></h2>
-          <div id="requests" class="list"></div>
+          <div data-panel="photos" hidden>
+            <div class="toolbar">
+              <input type="search" id="q" placeholder="ค้นชื่อรูปหรืออัลบั้ม" aria-label="ค้นชื่อรูปหรืออัลบั้ม">
+              <select id="view" aria-label="แสดงรูปแบบไหน">
+                <option value="shown">รูปที่ค้นได้ทั้งหมด</option>
+                <option value="noface">ไม่พบใบหน้า</option>
+                <option value="fb">จากเพจ Facebook</option>
+                <option value="file">อัปโหลดเอง</option>
+                <option value="hidden">ที่ซ่อนไว้</option>
+              </select>
+              <select id="sort" aria-label="เรียงตาม">
+                <option value="new">ใหม่สุดก่อน</option>
+                <option value="old">เก่าสุดก่อน</option>
+                <option value="faces">ใบหน้ามากสุด</option>
+              </select>
+              <button type="button" class="button small" id="export">ดาวน์โหลดรายชื่อ (CSV)</button>
+            </div>
+            <p class="selection"><span id="count" role="status"></span>
+              <button type="button" class="button small danger" id="remove-selected" hidden></button></p>
+            <div id="library" class="grid small"></div>
+            <p><button type="button" class="button" id="more" hidden>แสดงเพิ่ม</button></p>
+          </div>
 
-          <h2>คลังรูป <span class="count" id="count"></span></h2>
-          <div id="library" class="grid small"></div>
-          <p><button type="button" class="button" id="more" hidden>แสดงเพิ่ม</button></p>
+          <div data-panel="requests" hidden>
+            <h2>รอดู <span class="count" id="req-count"></span></h2>
+            <div id="requests" class="list"></div>
+            <h2>ปิดแล้ว (20 รายการล่าสุด)</h2>
+            <div id="closed" class="list"></div>
+          </div>
+
+          <div data-panel="users" hidden>
+            <form id="add-admin" class="card">
+              <label for="admin-email">เพิ่มแอดมินด้วยอีเมล</label>
+              <div class="row">
+                <input type="email" id="admin-email" required autocomplete="off">
+                <button class="button primary">เพิ่มแอดมิน</button>
+              </div>
+              <p id="admin-status" class="note" role="status" aria-live="polite">คนที่เพิ่มจะจัดการหน้านี้ได้หลังเข้าสู่ระบบด้วยอีเมลนี้</p>
+            </form>
+            <div id="people" class="list"></div>
+          </div>
         </div>
       </div>
-    </section>
-
-    <!-- ผู้ใช้ -->
-    <section data-page="users" aria-labelledby="users-title" hidden>
-      <h1 id="users-title">ผู้ใช้และแอดมิน</h1>
-      <form id="add-admin" class="card">
-        <label for="admin-email">เพิ่มแอดมินด้วยอีเมล</label>
-        <div class="row">
-          <input type="email" id="admin-email" required autocomplete="off">
-          <button class="button primary">เพิ่มแอดมิน</button>
-        </div>
-        <p id="admin-status" class="note" role="status" aria-live="polite">คนที่เพิ่มจะเข้าเมนูแอดมินได้หลังเข้าสู่ระบบด้วยอีเมลนี้</p>
-      </form>
-      <div id="people" class="list"></div>
-      <p class="note" id="users-note">ต้องเป็นแอดมินจึงจะดูหน้านี้ได้</p>
     </section>
   </main>
 
