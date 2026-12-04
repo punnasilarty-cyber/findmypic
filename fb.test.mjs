@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pagePhotos, pickImage } from './fb.js';
+import { pagePhotos, pickImage, checkToken, explain } from './fb.js';
 
 const img = (width) => ({ width, height: width / 2, source: `s${width}` });
 const reply = (body) => async () => ({ json: async () => body });
@@ -22,4 +22,17 @@ test('follows pages, drops non-Facebook links, surfaces API errors', async () =>
   assert.deepEqual(got.map((p) => [p.album, !!p.albumLink]), [['กีฬาสี', true], [null, false]]);
   await assert.rejects(all(pagePhotos('t', reply({ error: { message: 'bad token' } }))), /bad token/);
   await assert.rejects(all(pagePhotos('t', reply({ data: [], paging: { next: 'https://evil.example/' } }))));
+});
+
+test('checks a token: page, expiry, and why it fails', async () => {
+  const graph = (me, debug) => async (url) => ({ json: async () => (url.includes('debug_token') ? debug : me) });
+  const page = { id: '9', name: 'โรงเรียน', category: 'School', picture: { data: { url: 'https://x/p.jpg' } } };
+  assert.equal((await checkToken('t', graph(page, { data: { expires_at: 100 } }))).expires, 100000);
+  assert.equal((await checkToken('t', graph(page, { data: { expires_at: 0 } }))).expires, 0);
+  assert.equal((await checkToken('t', graph(page, { error: { code: 100, message: 'no' } }))).expires, null);
+  const why = async (me) => explain(await checkToken('t', graph(me, {})).catch((e) => e));
+  assert.equal((await why({ error: { code: 190, error_subcode: 463, message: 'Session has expired' } })).state, 'expired');
+  assert.equal((await why({ error: { code: 190, message: 'Invalid OAuth access token' } })).state, 'fail');
+  assert.match((await why({ id: '1', name: 'person' })).text, /บัญชีส่วนตัว/);
+  assert.match(explain(new TypeError('Failed to fetch')).text, /อินเทอร์เน็ต/);
 });

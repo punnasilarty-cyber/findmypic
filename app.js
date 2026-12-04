@@ -1,8 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
-import { average, score, addUnique } from './match.js';
-import { pagePhotos } from './fb.js';
+import { score, addUnique } from './match.js';
+import { pagePhotos, checkToken, explain } from './fb.js';
 import { filterPhotos, searchesByDay, toCsv } from './library.js';
-import { drawMesh } from './hud.js';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 
@@ -53,7 +52,6 @@ function route() {
   };
   if (motionOn() && document.startViewTransition) document.startViewTransition(show);
   else show();
-  if (page !== 'search') stopCamera();
   if (page === '') loadStats();
 }
 // "how it works" scrolls down the home page; it is not a page of its own
@@ -78,17 +76,31 @@ async function loadModels() {
   // Brave and some phones block WebGL; tfjs then falls to wasm, whose files we do not ship. CPU is slower but always works.
   if (!(await tf.setBackend('webgl').catch(() => false))) await tf.setBackend('cpu');
   await tf.ready();
+  // the precise detector (5 MB) is only for admins adding group photos; it loads on first use
   await Promise.all([
-    nets.ssdMobilenetv1.loadFromUri(MODELS),
+    nets.tinyFaceDetector.loadFromUri(MODELS),
     nets.faceLandmark68Net.loadFromUri(MODELS),
     nets.faceRecognitionNet.loadFromUri(MODELS),
   ]);
+  // WebGL builds its shaders on the first run; do that now, not when the student is waiting
+  if (tf.getBackend() === 'webgl') {
+    const blank = Object.assign(document.createElement('canvas'), { width: 160, height: 160 });
+    await faceapi.detectAllFaces(blank, quick());
+    await faceapi.detectFaceLandmarks(blank);
+    await faceapi.computeFaceDescriptor(blank);
+  }
 }
 
-const detect = (input) => faceapi
-  .detectAllFaces(input, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4, maxResults: 200 }))
-  .withFaceLandmarks()
-  .withFaceDescriptors();
+// selfies: one big face, so the small fast detector is enough (about 5x faster without WebGL)
+const quick = (inputSize = 416) => new faceapi.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.5 });
+
+async function detect(input, precise) {
+  if (precise && !faceapi.nets.ssdMobilenetv1.isLoaded) await faceapi.nets.ssdMobilenetv1.loadFromUri(MODELS);
+  return faceapi
+    .detectAllFaces(input, precise ? new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4, maxResults: 200 }) : quick())
+    .withFaceLandmarks()
+    .withFaceDescriptors();
+}
 
 const round = (v) => Math.round(v * 1000) / 1000;
 
@@ -100,7 +112,8 @@ async function readFaces(canvas, tiles = true) {
   const faces = [];
   const take = (found, ox, oy) => found.forEach(({ descriptor, landmarks, detection: { box } }) =>
     addUnique(faces, { d: Array.from(descriptor), marks: landmarks.positions.map((p) => [(p.x + ox) / W, (p.y + oy) / H]), box: [(box.x + ox) / W, (box.y + oy) / H, box.width / W, box.height / H].map(round) }));
-  take(await detect(canvas), 0, 0);
+  // tiles = an admin's library photo: the precise detector, so small faces in a crowd are found
+  take(await detect(canvas, tiles), 0, 0);
   if (tiles && Math.max(W, H) >= 1000) {
     const tw = Math.round(W * 0.6);
     const th = Math.round(H * 0.6);
@@ -109,7 +122,7 @@ async function readFaces(canvas, tiles = true) {
       tile.width = tw;
       tile.height = th;
       tile.getContext('2d').drawImage(canvas, x, y, tw, th, 0, 0, tw, th);
-      take(await detect(tile), x, y);
+      take(await detect(tile, true), x, y);
     }
   }
   return faces;
@@ -224,7 +237,11 @@ $('google').onclick = async () => {
     $('login-status').textContent = `เข้าสู่ระบบด้วย Google ไม่สำเร็จ: ${error.message}`;
   }
 };
-$('logout').onclick = () => sb.auth.signOut();
+$('logout').onclick = () => {
+  disconnect();
+  fbState('idle');
+  return sb.auth.signOut();
+};
 
 async function refreshAdmin(session) {
   isStaff = !!session && !!must(await sb.rpc('is_staff'));
@@ -471,38 +488,113 @@ async function addPhoto({ id, name, link = null, album = null, albumLink = null 
 }
 
 function busy(on) {
-  $('sync-button').disabled = $('files').disabled = on || !ready || !isStaff;
+  $('files').disabled = on || !ready || !isStaff;
+  $('check-button').disabled = $('token').disabled = on;
+  $('sync-button').disabled = on || !ready || !isStaff || !fbToken;
 }
+
+// the token lives in this variable only, until the page is closed or the admin signs out
+let fbToken = null;
+let stopSync = false;
+const PILL = { idle: 'ยังไม่เชื่อมต่อ', checking: 'กำลังตรวจ…', ok: 'เชื่อมต่อสำเร็จ', fail: 'เชื่อมต่อไม่สำเร็จ', expired: 'หมดอายุ' };
+function fbState(state, message = '') {
+  $('sync').dataset.state = state;
+  $('fb-pill').textContent = PILL[state];
+  $('fb-message').textContent = message;
+}
+function expiryText(expires) {
+  if (expires === null) return 'Facebook ไม่ได้บอกวันหมดอายุ';
+  if (expires === 0) return 'ไม่มีวันหมดอายุ';
+  const minutes = Math.round((expires - Date.now()) / 60000);
+  const left = minutes >= 2880 ? `${Math.round(minutes / 1440)} วัน` : minutes >= 120 ? `${Math.round(minutes / 60)} ชั่วโมง` : `${Math.max(0, minutes)} นาที`;
+  return `${new Date(expires).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })} (อีก ${left})`;
+}
+function disconnect() {
+  fbToken = null;
+  $('fb-page').hidden = true;
+  busy(false);
+}
+
+$('token-eye').onclick = () => {
+  const show = $('token').type === 'password';
+  $('token').type = show ? 'text' : 'password';
+  $('token-eye').textContent = show ? 'ซ่อน' : 'แสดง';
+  $('token-eye').setAttribute('aria-pressed', show);
+};
 
 $('sync').onsubmit = async (e) => {
   e.preventDefault();
   const token = $('token').value.trim();
-  if (!token) return;
-  $('token').value = '';
+  if (!token) return fbState('fail', 'วางโทเคนก่อน');
+  disconnect();
+  $('fb-count').hidden = true;
+  $('sync-status').textContent = '';
+  fbState('checking');
+  $('check-button').disabled = true;
+  try {
+    const page = await checkToken(token);
+    fbToken = token;
+    $('token').value = '';
+    $('token').placeholder = 'เชื่อมต่อแล้ว วางโทเคนใหม่เพื่อเปลี่ยน';
+    $('fb-name').textContent = page.name;
+    $('fb-category').textContent = `${page.category} · รหัสเพจ ${page.id}`;
+    $('fb-picture').hidden = !page.picture;
+    if (page.picture) $('fb-picture').src = page.picture;
+    $('fb-expiry').textContent = expiryText(page.expires);
+    $('fb-checked').textContent = new Date().toLocaleTimeString('th-TH');
+    $('fb-page').hidden = false;
+    fbState('ok');
+  } catch (error) {
+    const why = explain(error);
+    fbState(why.state, why.text);
+  }
+  busy(false);
+};
+
+$('sync-stop').onclick = () => {
+  stopSync = true;
+  $('sync-stop').disabled = true;
+};
+$('sync-button').onclick = async () => {
+  if (!fbToken) return;
   busy(true);
+  stopSync = false;
+  Object.assign($('sync-stop'), { hidden: false, disabled: false });
+  $('fb-count').hidden = false;
   const known = new Set(library.map((p) => p.id));
-  let added = 0;
-  let failed = 0;
+  const n = { seen: 0, added: 0, skipped: 0, failed: 0 };
+  const show = () => Object.entries(n).forEach(([key, v]) => ($(`fb-${key}`).textContent = v));
+  show();
+  $('sync-status').textContent = 'กำลังขอรายการรูปจากเพจ…';
   let message;
   try {
-    for await (const item of pagePhotos(token)) {
-      if (known.has(item.id)) continue;
-      $('sync-status').textContent = `กำลังอ่านรูปจากเพจ… เพิ่มแล้ว ${added} รูป`;
-      try {
-        const res = await fetch(item.source);
-        if (!res.ok) throw new Error(`โหลดรูปไม่ได้ (${res.status})`);
-        await addPhoto(item, await res.blob());
-        added++;
-      } catch (error) {
-        console.error(item.id, error.message);
-        failed++;
+    for await (const item of pagePhotos(fbToken)) {
+      if (stopSync) break;
+      n.seen++;
+      if (known.has(item.id)) n.skipped++;
+      else {
+        $('sync-status').textContent = `กำลังอ่านรูป ${item.album ? `จากอัลบั้ม ${item.album}` : item.name}…`;
+        try {
+          const res = await fetch(item.source);
+          if (!res.ok) throw new Error(`โหลดรูปไม่ได้ (${res.status})`);
+          await addPhoto(item, await res.blob());
+          n.added++;
+        } catch (error) {
+          console.error(item.id, error.message);
+          n.failed++;
+        }
       }
+      show();
     }
-    message = `เสร็จแล้ว เพิ่ม ${added} รูป${failed ? ` อ่านไม่ได้ ${failed} รูป` : ''}`;
+    message = `${stopSync ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป`;
   } catch (error) {
-    message = `ดึงรูปไม่สำเร็จ: ${error.message} (เพิ่มไปแล้ว ${added} รูป)`;
+    const why = explain(error);
+    fbState(why.state, why.text);
+    if (error.code === 190) disconnect();
+    message = `ดึงรูปไม่จบ: ${why.text} (เพิ่มไปแล้ว ${n.added} รูป)`;
   }
   $('sync-status').textContent = message;
+  $('sync-stop').hidden = true;
   busy(false);
   await loadAdmin();
 };
@@ -587,241 +679,88 @@ $('add-admin').onsubmit = async (e) => {
   await loadPeople();
 };
 
-// --- student: live selfie only, never uploaded or stored ---
-let stream = null;
-let watching = 0;
+// --- student: one photo of yourself, read on this device, never uploaded or stored ---
 let scanning = false;
-// --- what the scanner shows: step 1-4 (5 = all done), a short readout, the ring ---
-function hud(phase, text, percent = 0) {
-  $('scanner').dataset.phase = phase;
-  $('readout').textContent = text;
-  $('stage').style.setProperty('--p', percent);
+function refreshButton() {
+  $('selfie').disabled = !ready || scanning || !$('consent').checked;
 }
-// the 128 numbers that are searched, as bars: this, and no picture, is what gets sent
-$('signature').append(...Array.from({ length: 128 }, () => el('i')));
-function signature(d) {
-  $('signature-box').hidden = !d;
-  [...$('signature').children].forEach((bar, i) => {
-    bar.style.transform = `scaleY(${d ? Math.max(0.08, Math.min(1, Math.abs(d[i]) / 0.3)) : 0.08})`;
-    bar.classList.toggle('minus', !!d && d[i] < 0);
-  });
-}
-// real readings only: landmark points found and frames used
-function tele(marks, frames = '') {
-  $('tele-points').textContent = marks ? `${marks.length} จุด` : '';
-  $('tele-frames').textContent = frames;
-}
-function clearShot() {
-  signature(null);
-  tele(null);
+function clearSearch() {
+  $('results').hidden = true;
   if ($('shot').src) URL.revokeObjectURL($('shot').src);
   $('shot').removeAttribute('src');
   $('shot').hidden = true;
-  drawMesh($('mesh'), null);
-  $('stage').classList.remove('still');
 }
-function stopCamera() {
-  clearShot();
-  watching++;
-  stream?.getTracks().forEach((t) => t.stop());
-  stream = null;
-  $('video').hidden = true;
-  $('guide').hidden = true;
-  $('stage').classList.remove('live', 'lock');
-  $('find').textContent = 'เปิดกล้อง';
-}
-
-// draw the detected face on the mirrored, cover-fitted video
-function showGuide(box) {
-  const video = $('video');
-  const guide = $('guide');
-  guide.hidden = !box;
-  if (!box) return;
-  const S = $('stage').clientWidth;
-  const T = $('stage').clientHeight;
-  const k = Math.max(S / video.videoWidth, T / video.videoHeight);
-  const ox = (S - video.videoWidth * k) / 2;
-  const oy = (T - video.videoHeight * k) / 2;
-  Object.assign(guide.style, {
-    left: `${S - (ox + (box.x + box.width) * k)}px`, top: `${oy + box.y * k}px`,
-    width: `${box.width * k}px`, height: `${box.height * k}px`,
-  });
-}
-
-// watch the camera; once one face is close and steady for a moment, scan by itself
-async function watch() {
-  const id = ++watching;
-  const video = $('video');
-  let steady = 0;
-  while (id === watching) {
-    if (!scanning && video.readyState >= 2) {
-      const found = await faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks();
-      if (id !== watching) return;
-      const box = found.length === 1 ? found[0].detection.box : null;
-      const { videoWidth: vw, videoHeight: vh } = video;
-      drawMesh($('mesh'), box && found[0].landmarks.positions.map((p) => [p.x / vw, p.y / vh]), vw, vh, { mirror: true });
-      hud(2, box ? 'ล็อกใบหน้าแล้ว' : 'กำลังหาใบหน้า');
-      tele(box && found[0].landmarks.positions);
-      const close = box && box.width / video.videoWidth >= 0.2;
-      showGuide(box);
-      $('stage').classList.toggle('lock', !!close);
-      steady = close ? steady + 1 : 0;
-      status(!found.length ? 'มองกล้อง ให้เห็นหน้าชัด ๆ'
-        : found.length > 1 ? 'ให้อยู่ในกล้องคนเดียว'
-        : !close ? 'ขยับเข้าใกล้อีกนิด'
-        : 'นิ่งไว้ กำลังจะสแกน…');
-      if (steady >= 3) return scan();
-    }
-    await new Promise((ok) => setTimeout(ok, 250));
-  }
-}
-
-// several frames averaged: one blink or blur does not decide the result
-async function scan() {
-  if (scanning || !stream) return;
-  scanning = true;
-  $('find').disabled = true;
-  $('stage').classList.add('busy');
-  status('กำลังสแกนใบหน้า…');
-  try {
-    const video = $('video');
-    const reads = [];
-    for (let i = 0; i < 5; i++) {
-      const faces = await readFaces(await shrink(video, video.videoWidth, video.videoHeight, 640), false);
-      if (!stream) return;
-      if (faces.length === 1) {
-        reads.push(faces[0].d);
-        drawMesh($('mesh'), faces[0].marks, video.videoWidth, video.videoHeight, { mirror: true });
-      }
-      hud(3, `วิเคราะห์ ${(i + 1) * 20}%`, (i + 1) * 20);
-      tele(faces[0]?.marks, `เฟรม ${i + 1}/5`);
-      await new Promise((ok) => setTimeout(ok, 120));
-    }
-    if (reads.length < 2) {
-      status('อ่านหน้าไม่ชัด ลองที่สว่างขึ้นและมองตรง');
-      watch();
-      return;
-    }
-    stopCamera();
-    await search(average(reads));
-  } finally {
-    scanning = false;
-    $('stage').classList.remove('busy');
-    refreshButton();
-  }
-}
+// consent is given afresh each visit, never carried over by the browser restoring the form
+$('consent').checked = false;
+$('consent').onchange = () => {
+  if (!$('consent').checked) clearSearch();
+  if (ready) status($('consent').checked ? 'เลือกรูปหน้าของคุณได้เลย' : 'ติ๊กยินยอมก่อน แล้วเลือกรูป');
+  refreshButton();
+};
 
 // only these 128 numbers leave the device, never the image
-async function search(descriptor, done = 'ค้นเสร็จแล้ว') {
+async function search(descriptor, done) {
   status('กำลังค้นในคลังรูป…');
-  hud(4, 'กำลังค้นคลังรูป', 100);
-  signature(descriptor);
   const { data, error } = await sb.rpc('find_my_photos', { q: JSON.stringify(descriptor) });
-  if (error) {
-    hud(4, 'ค้นไม่สำเร็จ');
-    status(error.message.includes('too many') ? 'ค้นบ่อยเกินไป รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
-    return;
-  }
+  if (error) return status(error.message.includes('too many') ? 'ค้นบ่อยเกินไป รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
   // without the sources the photos still show
   const { data: from } = data.length ? await sb.rpc('photo_sources', { ids: data.map((r) => r.photo_id) }) : { data: [] };
   const byId = new Map((from ?? []).map((s) => [s.photo_id, s]));
-  hud(5, data.length ? `เจอ ${data.length} รูป` : 'ยังไม่เจอรูป', 100);
   renderResults(data.map((r) => ({ ...r, ...byId.get(r.photo_id) })));
   $('results').scrollIntoView();
   status(done);
 }
 
-// a photo from the device instead of the camera; read here, never uploaded
-$('selfie').onchange = async (e) => {
+$('selfie').onchange = (e) => {
   const file = e.target.files[0];
   e.target.value = '';
-  if (!file) return;
-  stopCamera();
-  $('results').hidden = true;
+  if (file) useFile(file);
+};
+async function useFile(file) {
+  clearSearch();
   scanning = true;
   refreshButton();
-  $('stage').classList.add('busy');
+  $('drop').classList.add('busy');
   status('กำลังอ่านใบหน้าจากรูป…');
   $('shot').src = URL.createObjectURL(file);
   $('shot').hidden = false;
-  $('stage').classList.add('still');
-  hud(3, 'วิเคราะห์รูป', 30);
   try {
     const bitmap = await createImageBitmap(file);
     const faces = await readFaces(await shrink(bitmap, bitmap.width, bitmap.height, 1200), false);
-    // consent withdrawn or the page left while reading: stop here, search nothing
+    // consent withdrawn while reading: stop here, search nothing
     if ($('shot').hidden) return;
-    if (!faces.length) {
-      hud(2, 'ไม่พบใบหน้า');
-      return status('ไม่พบใบหน้าในรูปนี้ ลองรูปที่เห็นหน้าชัดและตรงกว่านี้');
-    }
+    if (!faces.length) return status('ไม่พบใบหน้าในรูปนี้ ลองรูปที่เห็นหน้าชัดและตรงกว่านี้');
     // several people: use the biggest face, most likely the owner of a selfie
     const face = faces.reduce((a, b) => (b.box[2] * b.box[3] > a.box[2] * a.box[3] ? b : a));
-    drawMesh($('mesh'), face.marks, bitmap.width, bitmap.height, { fit: 'contain' });
-    tele(face.marks);
     await search(face.d, faces.length > 1 ? `ค้นเสร็จแล้ว (รูปนี้มี ${faces.length} คน ใช้หน้าที่ใหญ่ที่สุด)` : 'ค้นเสร็จแล้ว');
   } catch (error) {
     console.error(error);
     status('เปิดรูปนี้ไม่ได้ ลองไฟล์ JPG หรือ PNG');
   } finally {
     scanning = false;
-    $('stage').classList.remove('busy');
+    $('drop').classList.remove('busy');
     refreshButton();
   }
-};
-
-function refreshButton() {
-  $('find').disabled = $('selfie').disabled = !ready || scanning || !$('consent').checked;
 }
-// consent is given afresh each visit, never carried over by the browser restoring the form
-$('consent').checked = false;
-$('consent').onchange = () => {
-  if (!$('consent').checked) {
-    stopCamera();
-    $('results').hidden = true;
-  }
-  hud($('consent').checked ? 2 : 1, $('consent').checked ? 'พร้อมสแกน' : 'รอเริ่มสแกน');
-  if (ready) status($('consent').checked ? 'กดเปิดกล้อง หรือเลือกรูปจากเครื่อง' : 'เปิดสวิตช์ยินยอมเพื่อเริ่ม');
-  refreshButton();
-};
 
-// the idle frame is a big shortcut: open the camera, or point at the consent switch
-$('stage').onclick = () => {
-  if ($('stage').matches('.live, .still, .busy')) return;
-  if (!$('find').disabled) return $('find').click();
-  if ($('consent').checked) return;
-  $('consent').scrollIntoView({ block: 'center', behavior: 'smooth' });
-  $('consent').focus({ preventScroll: true });
+// the photo box also takes a dropped file, and points at consent when it is not given yet
+const askConsent = () => {
+  status('ติ๊กยินยอมก่อน แล้วเลือกรูป');
+  $('consent').focus();
 };
-
-$('find').onclick = async () => {
-  $('find').disabled = true;
-  try {
-    if (!stream) {
-      clearShot();
-      $('results').hidden = true;
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
-      if (!$('consent').checked || location.hash !== '#/search') return stopCamera();
-      $('video').srcObject = stream;
-      $('video').hidden = false;
-      $('stage').classList.add('live');
-      await $('video').play();
-      $('stage').scrollIntoView({ block: 'center' });
-      $('find').textContent = 'สแกนเลย';
-      status('มองกล้อง ระบบจะสแกนเองเมื่อเห็นหน้าชัด');
-      watch();
-      return;
-    }
-    await scan();
-  } catch (error) {
-    console.error(error);
-    stopCamera();
-    status(error.name === 'NotFoundError'
-      ? 'ไม่พบกล้องในเครื่องนี้ ต่อเว็บแคมแล้วลองใหม่'
-      : 'ใช้กล้องไม่ได้ ตรวจว่าอนุญาตกล้องแล้ว และเปิดผ่าน localhost หรือ https');
-  } finally {
-    if (!scanning) refreshButton();
-  }
+$('drop').onclick = () => !$('consent').checked && askConsent();
+$('drop').ondragover = (e) => {
+  e.preventDefault();
+  $('drop').classList.add('over');
+};
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = (e) => {
+  e.preventDefault();
+  $('drop').classList.remove('over');
+  const file = [...e.dataTransfer.files].find((f) => f.type.startsWith('image/'));
+  if (!file) return status('วางได้เฉพาะไฟล์รูป');
+  if (!$('consent').checked) return askConsent();
+  if (ready && !scanning) useFile(file);
 };
 
 $('reload-models').onclick = $('reload-reader').onclick = () => location.reload();
@@ -838,7 +777,7 @@ for (let attempt = 1; !ready; attempt++) {
     ready = true;
     busy(false);
     refreshButton();
-    status($('consent').checked ? 'พร้อมแล้ว กดเปิดกล้อง หรือเลือกรูปจากเครื่อง' : 'พร้อมแล้ว เปิดสวิตช์ยินยอมเพื่อเริ่ม');
+    status($('consent').checked ? 'พร้อมแล้ว เลือกรูปหน้าของคุณได้เลย' : 'พร้อมแล้ว ติ๊กยินยอมก่อน แล้วเลือกรูป');
     $('reader-note').textContent = 'ตัวอ่านใบหน้าพร้อมแล้ว เพิ่มรูปได้';
   } catch (error) {
     console.error(error);

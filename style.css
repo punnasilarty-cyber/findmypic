@@ -508,3 +508,91 @@ progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-c
 .tips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .tips li { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px; border: 0; background: rgba(255, 255, 255, 0.06); color: #e4e3ea; font-size: 13px; text-align: center; }
 .tips svg { width: 24px; height: 24px; fill: none; stroke: var(--yellow); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* search console: the log of real steps replaces the old phase bar (hidden, not removed) */
+.scanner .phases { display: none; }
+.scanner { row-gap: 0; align-items: start; }
+.actions h1 { margin-bottom: 0; }
+.sublead { margin: 0 0 8px; }
+.console { display: grid; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #121216; border: 1px solid rgba(255, 255, 255, 0.08); }
+.console #status { margin: 0; padding: 0; background: none; font-weight: 700; }
+#log { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.08); display: grid; gap: 7px; font-size: 13px; color: #c9c8d0; }
+#log:empty::before { content: 'ขั้นตอนที่ระบบทำจริงจะขึ้นที่นี่ พร้อมเวลาที่ใช้'; color: #6f6e78; }
+#log li { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; animation: rise 0.3s var(--ease) both; }
+#log li::before { content: '✓'; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(247, 198, 0, 0.16); color: var(--yellow); font-size: 11px; font-weight: 700; }
+#log li.run::before { content: ''; box-sizing: border-box; border: 2px solid rgba(247, 198, 0, 0.25); border-top-color: var(--yellow); background: none; animation: spin 0.8s linear infinite; }
+#log li.bad::before { content: '✕'; background: rgba(255, 110, 90, 0.16); color: #ff8a78; }
+#log li.none::before { content: '–'; background: rgba(255, 255, 255, 0.08); color: #c9c8d0; }
+#log li:last-child { color: #fff; }
+#log time { color: #8f8e98; font-variant-numeric: tabular-nums; font-size: 12px; }
+
+/* drop a photo here */
+.stage.drop, .choices .upload.drop span { border-color: var(--yellow) !important; box-shadow: 0 0 0 3px rgba(247, 198, 0, 0.35), 0 0 60px rgba(247, 198, 0, 0.3); }
+@media (hover: hover) { .choices .upload span::after { content: 'หรือลากรูปมาวางตรงนี้'; } }
+
+/* no camera on this device: the photo card leads, the camera card stays to retry */
+.no-cam .choices .upload { order: -1; }
+.no-cam .actions .choices .upload input:not(:disabled) + span { background: var(--yellow); border: 0; color: var(--black); }
+.no-cam .actions .choices #find:not(:disabled) { background: transparent; border: 1.5px dashed rgba(255, 255, 255, 0.25); color: #c9c8d0; }
+.no-cam .choices #find::after { content: 'ไม่พบกล้อง กดเพื่อลองใหม่'; }
+.scanner.no-cam:has(#consent:checked) .cue::after { content: 'แตะเพื่อเลือกรูป'; }
+.no-cam .actions .choices #find:disabled { background: transparent; border: 1.5px dashed rgba(255, 255, 255, 0.2); color: #8f8e98; }
+.no-cam .actions .choices .upload input:disabled + span { background: rgba(247, 198, 0, 0.14); border: 1px solid rgba(247, 198, 0, 0.3); color: #b6a86a; }
+
+/* search page: one thing only, a photo of yourself */
+.finder { display: grid; gap: 14px; max-width: 560px; margin: 0 auto; padding: 32px 0 48px; }
+.finder h1 { margin: 0; text-align: center; }
+.drop { position: relative; display: grid; place-items: center; min-height: 260px; padding: 24px; border-radius: 20px; cursor: pointer; overflow: hidden;
+  border: 2px dashed rgba(247, 198, 0, 0.55); background: rgba(247, 198, 0, 0.06); text-align: center; transition: border-color 0.2s, background 0.2s; }
+.drop:hover, .drop.over { border-color: var(--yellow); background: rgba(247, 198, 0, 0.12); }
+.drop input { position: absolute; opacity: 0; pointer-events: none; }
+.drop:has(input:focus-visible) { outline: 3px solid var(--yellow); outline-offset: 3px; }
+.drop-text { display: grid; justify-items: center; gap: 6px; }
+.drop-text::before { content: ''; width: 48px; height: 48px; margin-bottom: 6px; background: var(--yellow);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'/%3E%3Ccircle cx='15.5' cy='9' r='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.drop-text b { font-size: 20px; }
+.drop-text small { font-size: 13px; color: #a9a8b0; }
+.drop #shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #15151a; }
+.drop:has(#shot:not([hidden])) .drop-text { display: none; }
+.drop.busy::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgba(247, 198, 0, 0.35) 50%, transparent 60%) 0 0 / 100% 200%; animation: sweep 1.2s linear infinite; }
+.drop:has(input:disabled):not(:has(#shot:not([hidden]))) { opacity: 0.6; }
+.agree { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: #c9c8d0; cursor: pointer; }
+.agree input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--yellow); flex: none; }
+.finder #status { margin: 0; text-align: center; font-weight: 700; }
+.finder #reload-models { justify-self: center; }
+.finder { margin-block: 24px 40px; padding: 28px; border-radius: 28px; color: #fff; background: var(--black); border-bottom: 6px solid var(--yellow); }
+.finder #results { color: inherit; }
+@media (max-width: 600px) { .finder { padding: 20px 14px; border-radius: 20px; } }
+.agree a { color: var(--yellow); }
+
+/* Facebook import panel */
+.cards #sync { grid-column: 1 / -1; }
+.fb { display: grid; gap: 12px; align-content: start; }
+.fb > * { margin: 0; min-width: 0; }
+.fb .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin: 0; }
+.fb .row input { flex: 1 1 220px; min-width: 0; }
+.fb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.fb-head h2 { margin: 0; flex: 1; }
+.fb-logo { display: grid; place-items: end center; width: 36px; height: 36px; border-radius: 50%; background: #1877f2; color: #fff; font: 700 30px/32px Arial, sans-serif; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; background: #eeeef0; color: #55545e; }
+.pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.fb[data-state='checking'] .pill { background: #fff3c4; color: #6b5400; }
+.fb[data-state='ok'] .pill { background: #dcf5e4; color: #14632f; }
+.fb[data-state='fail'] .pill, .fb[data-state='expired'] .pill { background: #fde3df; color: #9b2415; }
+#fb-message:empty { display: none; }
+#fb-message { padding: 10px 14px; border-radius: 10px; background: #fde3df; color: #9b2415; font-weight: 700; overflow-wrap: anywhere; }
+.fb-page { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 14px; border: 1px solid #bfe3ca; border-radius: 14px; background: #f4fbf6; }
+.fb-page[hidden], .fb-count[hidden] { display: none; }
+.fb-page img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+.fb-page b { display: block; font-size: 17px; }
+.fb-page small { color: #55545e; }
+.fb-page dl { grid-column: 1 / -1; display: grid; gap: 4px; margin: 0; padding-top: 10px; border-top: 1px solid #bfe3ca; font-size: 14px; }
+.fb-page dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.fb-page dt { color: #55545e; }
+.fb-page dd { margin: 0; font-weight: 700; }
+.fb-count { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.fb-count div { padding: 10px 4px; border-radius: 12px; background: #f4f4f6; text-align: center; }
+.fb-count dt { font-size: 12px; color: #55545e; }
+.fb-count dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fb-help summary { cursor: pointer; font-weight: 700; }
+.fb-help ol, .fb-help p { font-size: 14px; color: #55545e; }
