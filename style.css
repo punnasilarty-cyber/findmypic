@@ -879,3 +879,6 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
   transform: translateY(3px); box-shadow: 0 1px 0 var(--yellow-deep); }
 .button.primary.big, .finale .button.big { min-height: 60px; padding: 15px 34px; font-size: 20px; }
 .button.ghost { border-width: 2px; border-color: rgba(255, 255, 255, 0.7); }
+
+/* the wider search lets too many strangers in (owner, 2026-12-05): hidden, not removed */
+.loose-hint { display: none; }
