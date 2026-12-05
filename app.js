@@ -1604,7 +1604,7 @@ async function search(descriptor, done, level = 'normal') {
       await refreshSearcher();
       return status('ต้องเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์ก่อนค้นหา');
     }
-    return status(error.message.includes('too many') ? 'ค้นครบชั่วโมงละ 30 ครั้งแล้ว รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+    return status(error.message.includes('too many') ? 'ค้นครบ 15 ครั้งใน 30 นาทีแล้ว รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
   }
   lastQuery = descriptor;
   searchedAt = level;
