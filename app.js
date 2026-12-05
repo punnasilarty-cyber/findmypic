@@ -731,6 +731,8 @@ async function loadAdmin() {
 }
 $('load-retry').onclick = async () => {
   $('load-retry').disabled = true;
+  // without this a second failure looks like a dead button
+  $('load-error-text').textContent = 'กำลังโหลดใหม่…';
   await loadAdmin().finally(() => ($('load-retry').disabled = false));
 };
 $('search-days').onchange = () => loadOverview().catch((error) => ($('loaded-at').textContent = error.message));
@@ -812,9 +814,9 @@ const filtered = () => filterPhotos(library, { q: $('q').value, view: $('view').
 
 async function loadLibrary() {
   const rows = await readAll(() => sb.from('photos')
-    .select('id, name, fb_link, thumb_path, hidden, indexed_at, album, album_link, post_link, post_text, taken_at, faces(count)')
+    .select('id, name, fb_link, thumb_path, hidden, indexed_at, album, album_link, post_link, post_text, taken_at, face_count')
     .order('indexed_at', { ascending: false }).order('id'));
-  library = rows.map((p) => ({ ...p, faces: p.faces[0]?.count ?? 0 }));
+  library = rows.map((p) => ({ ...p, faces: p.face_count }));
   picked = new Set();
   renderLibrary();
 }
