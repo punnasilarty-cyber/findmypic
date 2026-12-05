@@ -7,7 +7,7 @@
   <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
   <meta name="theme-color" content="#16161a">
   <link rel="icon" href="logo-cut.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=0223751a">
 </head>
 <body>
   <div id="boot">
@@ -83,7 +83,7 @@
       <h2 class="big-title" data-reveal>ข้อมูลของคุณ <em>ถูกดูแลอย่างไร</em></h2>
       <div class="assure">
         <article data-reveal><svg aria-hidden="true"><use href="#i-shield"/></svg><b>ภาพใบหน้าไม่ออกจากเครื่อง</b><span>อ่านใบหน้าในเบราว์เซอร์ของคุณ</span></article>
-        <article data-reveal><svg aria-hidden="true"><use href="#i-face"/></svg><b>ส่งไปเฉพาะตัวเลข 128 ค่า</b><span>ใช้ค้นหาแล้วไม่ถูกบันทึก</span></article>
+        <article data-reveal><svg aria-hidden="true"><use href="#i-face"/></svg><b>ส่งไปเฉพาะตัวเลข 512 ค่า</b><span>ใช้ค้นหาแล้วไม่ถูกบันทึก</span></article>
         <article data-reveal><svg aria-hidden="true"><use href="#i-users"/></svg><b>ขอลบรูปได้</b><span>แอดมินเป็นผู้ตรวจคำขอ <a href="privacy.html">อ่านนโยบาย</a></span></article>
       </div>
 
@@ -129,7 +129,7 @@
         </label>
         <label class="agree">
           <input type="checkbox" id="consent">
-          <span>ยินยอมให้อ่านใบหน้าจากรูปนี้ในเครื่องเพื่อค้นหา รูปไม่ถูกอัปโหลด <a class="nowrap" href="privacy.html">รายละเอียด</a></span>
+          <span>ฉันยินยอมให้อ่านใบหน้าจากรูปนี้ เพื่อค้นหารูปของฉันเท่านั้น · อ่านในเครื่อง รูปไม่ถูกอัปโหลด · เอาติ๊กออกได้ทุกเมื่อ <a class="nowrap" href="privacy.html">รายละเอียด</a></span>
         </label>
         <p id="status" role="status" aria-live="polite">กำลังโหลดตัวอ่านใบหน้า…</p>
         <button type="button" class="button primary" id="reload-models" hidden>ลองโหลดใหม่</button>
@@ -199,6 +199,7 @@
                   <button class="button primary" id="check-button">ตรวจการเชื่อมต่อ</button>
                 </div>
                 <p class="note">โทเคนส่งไปที่ Facebook เท่านั้น ไม่ถูกบันทึก ปิดหรือรีเฟรชหน้าแล้วหายไป ห้ามส่งให้ใคร</p>
+                <p class="note">ดึงรูปเมื่อโรงเรียนแจ้งนักเรียนและผู้ปกครองตาม<a href="privacy.html">นโยบายความเป็นส่วนตัว</a>แล้ว</p>
                 <p id="fb-message" role="alert"></p>
                 <div class="fb-page" id="fb-page" hidden>
                   <img id="fb-picture" alt="">
@@ -290,11 +291,8 @@
     </div>
   </footer>
 
-  <script src="boot.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"
-          integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA"
-          crossorigin="anonymous"></script>
+  <script src="boot.js?v=427f79bf"></script>
   <script type="module" src="fx.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=7052738e"></script>
 </body>
 </html>

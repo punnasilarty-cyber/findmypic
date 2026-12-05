@@ -1,11 +1,11 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
-import { score, addUnique } from './match.js';
+import { score } from './match.js';
+import { loadFaceReader, readFaces } from './face.js';
 import { pagePhotos, checkToken, explain } from './fb.js';
 import { filterPhotos, searchesByDay, toCsv } from './library.js';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 
-const MODELS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -74,62 +74,7 @@ async function loadStats() {
 // progress for the loading screen (boot.js)
 const boot = (percent, text) => dispatchEvent(new CustomEvent('findmypic-boot', { detail: { percent, text } }));
 
-async function loadModels() {
-  const { nets, tf } = faceapi;
-  // Brave and some phones block WebGL; tfjs then falls to wasm, whose files we do not ship. CPU is slower but always works.
-  if (!(await tf.setBackend('webgl').catch(() => false))) await tf.setBackend('cpu');
-  await tf.ready();
-  // the precise detector (5 MB) is only for admins adding group photos; it loads on first use
-  let loaded = 0;
-  boot(30, 'กำลังโหลดตัวอ่านใบหน้า…');
-  await Promise.all([nets.tinyFaceDetector, nets.faceLandmark68Net, nets.faceRecognitionNet]
-    .map((net) => net.loadFromUri(MODELS).then(() => boot(30 + 20 * ++loaded))));
-  boot(95, 'เกือบเสร็จแล้ว…');
-  // WebGL builds its shaders on the first run; do that now, not when the student is waiting
-  if (tf.getBackend() === 'webgl') {
-    const blank = Object.assign(document.createElement('canvas'), { width: 160, height: 160 });
-    await faceapi.detectAllFaces(blank, quick());
-    await faceapi.detectFaceLandmarks(blank);
-    await faceapi.computeFaceDescriptor(blank);
-  }
-}
-
-// selfies: one big face, so the small fast detector is enough (about 5x faster without WebGL)
-const quick = (inputSize = 416) => new faceapi.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.5 });
-
-async function detect(input, precise) {
-  if (precise && !faceapi.nets.ssdMobilenetv1.isLoaded) await faceapi.nets.ssdMobilenetv1.loadFromUri(MODELS);
-  return faceapi
-    .detectAllFaces(input, precise ? new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4, maxResults: 200 }) : quick())
-    .withFaceLandmarks()
-    .withFaceDescriptors();
-}
-
-const round = (v) => Math.round(v * 1000) / 1000;
-
-// Faces as { d: descriptor, box: [x, y, w, h] as 0..1 of the image }. Large photos are also
-// read in four overlapping tiles, so small faces at the back of a group shot are found too.
-async function readFaces(canvas, tiles = true) {
-  const W = canvas.width;
-  const H = canvas.height;
-  const faces = [];
-  const take = (found, ox, oy) => found.forEach(({ descriptor, landmarks, detection: { box } }) =>
-    addUnique(faces, { d: Array.from(descriptor), marks: landmarks.positions.map((p) => [(p.x + ox) / W, (p.y + oy) / H]), box: [(box.x + ox) / W, (box.y + oy) / H, box.width / W, box.height / H].map(round) }));
-  // tiles = an admin's library photo: the precise detector, so small faces in a crowd are found
-  take(await detect(canvas, tiles), 0, 0);
-  if (tiles && Math.max(W, H) >= 1000) {
-    const tw = Math.round(W * 0.6);
-    const th = Math.round(H * 0.6);
-    for (const [x, y] of [[0, 0], [W - tw, 0], [0, H - th], [W - tw, H - th]]) {
-      const tile = document.createElement('canvas');
-      tile.width = tw;
-      tile.height = th;
-      tile.getContext('2d').drawImage(canvas, x, y, tw, th, 0, 0, tw, th);
-      take(await detect(tile, true), x, y);
-    }
-  }
-  return faces;
-}
+const loadModels = () => loadFaceReader(boot);
 
 async function shrink(source, width, height, max = 1600) {
   const scale = Math.min(1, max / Math.max(width, height));
@@ -469,7 +414,7 @@ async function loadRequests() {
 async function addPhoto({ id, name, link = null, album = null, albumLink = null }, image) {
   const bitmap = await createImageBitmap(image);
   const canvas = await shrink(bitmap, bitmap.width, bitmap.height);
-  const faces = await readFaces(canvas);
+  const faces = await readFaces(canvas, true);
   const small = await shrink(canvas, canvas.width, canvas.height, 800);
   const blob = await new Promise((ok) => small.toBlob(ok, 'image/jpeg', 0.85));
   const path = `${crypto.randomUUID()}.jpg`;
@@ -477,7 +422,7 @@ async function addPhoto({ id, name, link = null, album = null, albumLink = null 
   try {
     must(await sb.from('photos').insert({ id, name, fb_link: link, thumb_path: path, album, album_link: albumLink }));
     if (faces.length) {
-      const rows = faces.map((f) => ({ photo_id: id, embedding: JSON.stringify(f.d), box: f.box }));
+      const rows = faces.map((f) => ({ photo_id: id, embedding512: JSON.stringify(f.d), box: f.box, model: 'arcface-w600k_mbf' }));
       const { error } = await sb.from('faces').insert(rows);
       if (error) {
         await sb.from('photos').delete().eq('id', id);
@@ -728,10 +673,10 @@ function tryStart() {
   useFile(file);
 }
 
-// only these 128 numbers leave the device, never the image
+// only these 512 numbers leave the device, never the image
 async function search(descriptor, done) {
   status('กำลังค้นในคลังรูป…');
-  const { data, error } = await sb.rpc('find_my_photos', { q: JSON.stringify(descriptor) });
+  const { data, error } = await sb.rpc('find_my_photos_512', { q: JSON.stringify(descriptor) });
   if (error) return status(error.message.includes('too many') ? 'ค้นบ่อยเกินไป รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
   // without the sources the photos still show
   const { data: from } = data.length ? await sb.rpc('photo_sources', { ids: data.map((r) => r.photo_id) }) : { data: [] };
@@ -794,7 +739,7 @@ const reader = (text) => {
   status(text);
   $('reader-note').textContent = text;
 };
-// about 13 MB from a CDN: a slow or dropped connection gets two more tries before giving up
+// about 27 MB (models and runtime): a slow or dropped connection gets two more tries before giving up
 for (let attempt = 1; !ready; attempt++) {
   try {
     await loadModels();

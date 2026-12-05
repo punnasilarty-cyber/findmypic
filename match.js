@@ -3,8 +3,8 @@ export function average(list) {
   return list[0].map((_, i) => list.reduce((sum, v) => sum + v[i], 0) / list.length);
 }
 
-// 0..100 for people, not maths: 0.3 or closer reads as 100
-export const score = (d) => Math.round(Math.max(0, Math.min(1, (0.7 - d) / 0.4)) * 100);
+// 0..100 for people, not maths. ArcFace distance between unit vectors: 0.9 or closer reads as 100, 1.3 as 0
+export const score = (d) => Math.round(Math.max(0, Math.min(1, (1.3 - d) / 0.4)) * 100);
 
 // boxes are [x, y, w, h]; a face seen again in an overlapping tile is the same face
 export function overlap(a, b) {
