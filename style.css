@@ -49,13 +49,17 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--yellow); color: var(--black); }
 .mark.logo { background: none; border-radius: 0; padding: 0; }
 .mark img { width: 100%; height: 100%; object-fit: contain; }
-.menu { display: flex; gap: 4px; }
+.menu { display: flex; gap: 6px; }
 .menu a {
-  display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 6px;
-  color: #d6d6da; text-decoration: none; font-size: 15px; transition: background 0.2s, color 0.2s;
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid transparent; border-radius: 99px;
+  color: #d6d6da; text-decoration: none; font-size: 15px; transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.2s var(--ease);
 }
-.menu a:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-.menu a[aria-current='page'] { background: var(--yellow); color: var(--black); font-weight: 700; }
+.menu svg { stroke-width: 1.8; }
+.fx .menu svg { transition: transform 0.25s var(--ease); }
+.fx .menu a:hover svg { transform: translateY(-2px) scale(1.12); }
+.fx .menu a:active { transform: scale(0.95); }
+.menu a:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.16); color: #fff; }
+.menu a[aria-current='page'] { --duo: rgba(0, 0, 0, 0.18); background: var(--yellow); border-color: transparent; color: var(--black); font-weight: 700; }
 .top :focus-visible, footer :focus-visible { outline-color: var(--yellow); }
 
 main { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 40px 24px 72px; }
@@ -371,7 +375,8 @@ progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-c
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; justify-content: space-around; gap: 0;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--black); border-top: 3px solid var(--yellow);
   }
-  .menu a { flex: 1; flex-direction: column; gap: 2px; font-size: 12px; padding: 6px 4px; }
+  .menu a { flex: 1; flex-direction: column; gap: 2px; font-size: 12px; padding: 6px 4px; border-radius: 16px; }
+  .menu svg { width: 22px; height: 22px; }
   footer { padding-bottom: 72px; }
   .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
 }
@@ -990,7 +995,7 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 .story small { z-index: 2; position: absolute; right: 4vw; bottom: 10px; color: #8d8b96; font-size: 11px; }
 /* the header and the page below melt into the story while it is on screen */
 :root:has([data-page='']:not([hidden]) .story:not([hidden])) .top { background: #0b0b0c; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-:root:has([data-page='']:not([hidden]) .story:not([hidden])) .top .menu a[aria-current='page'] { background: rgba(255, 255, 255, 0.1); color: var(--yellow); }
+:root:has([data-page='']:not([hidden]) .story:not([hidden])) .top .menu a[aria-current='page'] { --duo: rgba(247, 198, 0, 0.3); background: rgba(247, 198, 0, 0.14); border-color: rgba(247, 198, 0, 0.5); color: var(--yellow); }
 :root[data-theme='dark']:has([data-page='']:not([hidden]) .story:not([hidden])) body { background: #0b0b0c; }
 @media (max-width: 760px) {
   .story { margin-top: -20px; }
@@ -998,7 +1003,7 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
   .story-foot { grid-template-columns: 1fr; justify-items: center; gap: 10px; padding: 48px 20px 30px; text-align: center; }
   .story-foot p:last-child { text-align: center; font-size: 12px; }
   .story-foot p:first-child { display: none; }
-  :root:has([data-page='']:not([hidden]) .story:not([hidden])) .top .menu a[aria-current='page'] { background: var(--yellow); color: var(--black); }
+  :root:has([data-page='']:not([hidden]) .story:not([hidden])) .top .menu a[aria-current='page'] { --duo: rgba(0, 0, 0, 0.18); background: var(--yellow); border-color: transparent; color: var(--black); }
 }
 /* under the story the numbers are the show: no boxes, huge gold figures with a soft light */
 .story:not([hidden]) ~ .stats { margin: 0 calc(50% - 50vw); padding: 48px max(24px, calc(50vw - 560px)) 64px; gap: 24px; align-items: end; background: #0b0b0c; }
