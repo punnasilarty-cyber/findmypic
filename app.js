@@ -1102,7 +1102,7 @@ function showPage(page) {
   $('fb-data-expiry').textContent = page.dataExpires ? expiryText(page.dataExpires) : 'Facebook ไม่ได้บอก';
   $('fb-app').textContent = page.app ?? 'Facebook ไม่ได้บอก';
   $('fb-checked').textContent = new Date().toLocaleTimeString('th-TH');
-  $('fb-link').href = page.link;
+  $('fb-link').href = facebookLink(page.link) ?? '#';
   const lacking = missing(page.scopes);
   $('fb-scopes').replaceChildren(...(page.scopes ?? []).concat(lacking).map((scope) =>
     el('li', { className: lacking.includes(scope) ? 'no' : '', textContent: `${lacking.includes(scope) ? 'ขาด' : 'มี'} ${scope}` })));
