@@ -274,7 +274,7 @@ function start(story) {
   const header = document.querySelector('.top');
   new ResizeObserver(() => story.style.setProperty('--top-h', `${header.offsetHeight}px`)).observe(header);
   const word = story.querySelector('.story-word');
-  const words = ['กิจกรรม', 'กีฬาสี', 'ค่าย', 'ไหว้ครู', 'ชมรม'];
+  const words = ['กิจกรรม', 'กีฬาสี', 'ลอยกระทง', 'วันเด็ก', 'ลูกเสือ', 'วันสุนทรภู่', 'วิชาการ', 'ค่าย', 'ไหว้ครู'];
   let spoken = 0;
   let frame = 0;
   let visible = false;
