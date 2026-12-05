@@ -7,9 +7,9 @@ import { warp, planar } from './warp.mjs';
 
 const model = (name) => fileURLToPath(new URL(`../models/${name}`, import.meta.url));
 
-export async function loadReader() {
+export async function loadReader(providers = ['cpu']) {
   // 3 = errors only; the models' harmless warnings would bury the progress lines
-  const open = (name) => ort.InferenceSession.create(model(name), { logSeverityLevel: 3 });
+  const open = (name) => ort.InferenceSession.create(model(name), { logSeverityLevel: 3, executionProviders: providers });
   const [detector, embedder] = [await open('det_500m.onnx'), await open('w600k_mbf.onnx')];
   const run = (session, values, side) => session.run({ [session.inputNames[0]]: new ort.Tensor('float32', values, [1, 3, side, side]) });
 

@@ -51,7 +51,14 @@ async function noRoom(cloud) {
 
 async function main() {
   console.log('กำลังโหลดตัวอ่านใบหน้า…');
-  const readPhoto = await loadReader();
+  // DirectML = the graphics card on Windows; without a usable one the CPU does it. Either way
+  // sameAsSite below refuses numbers that differ from the website's.
+  let card = true;
+  const readPhoto = await loadReader(['dml']).catch(() => {
+    card = false;
+    return loadReader();
+  });
+  console.log(`ตัวอ่านใบหน้า: ${card ? 'การ์ดจอ' : 'CPU'}`);
   const cloud = await connect();
   console.log('เข้าสู่ระบบแอดมินแล้ว');
   const token = await askHidden('วาง Page access token แล้วกด Enter (จะไม่แสดงบนจอ): ');
