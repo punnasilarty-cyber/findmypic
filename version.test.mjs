@@ -18,3 +18,10 @@ test('pages point at the current version of their files', () => {
     }
   }
 });
+
+// modules only app.js imports: a new app.js with an old cached fb.js fails on a missing export
+const MODULES = ['match.js', 'face.js', 'fb.js', 'library.js'];
+test('app.js imports the current version of its modules', () => {
+  const app = readFileSync(new URL('app.js', import.meta.url), 'utf8');
+  for (const file of MODULES) assert.ok(app.includes(`'./${file}?v=${stamp(file)}'`), `app.js: import './${file}?v=${stamp(file)}'`);
+});

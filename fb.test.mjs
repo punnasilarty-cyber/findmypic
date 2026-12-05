@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pagePhotos, pickImage, checkToken, explain } from './fb.js';
+import { pagePhotos, pickImage, checkToken, explain, pageAlbums, missing } from './fb.js';
 
 const img = (width) => ({ width, height: width / 2, source: `s${width}` });
 const reply = (body) => async () => ({ json: async () => body });
@@ -17,11 +17,11 @@ test('follows pages, drops non-Facebook links, surfaces API errors', async () =>
     { data: [{ id: '1', link: 'https://www.facebook.com/photo?fbid=1', images: [img(720)], album: { name: 'กีฬาสี', link: 'https://www.facebook.com/media/set/?set=a.1' } }], paging: { next: 'https://graph.facebook.com/next' } },
     { data: [{ id: '2', link: 'javascript:alert(1)', images: [img(720)] }] },
   ];
-  const got = await all(pagePhotos('t', async () => ({ json: async () => pages.shift() })));
+  const got = await all(pagePhotos('t', async () => ({ json: async () => pages.shift() }), 'uploaded'));
   assert.deepEqual(got.map((p) => [p.id, !!p.link]), [['fb:1', true], ['fb:2', false]]);
   assert.deepEqual(got.map((p) => [p.album, !!p.albumLink]), [['กีฬาสี', true], [null, false]]);
-  await assert.rejects(all(pagePhotos('t', reply({ error: { message: 'bad token' } }))), /bad token/);
-  await assert.rejects(all(pagePhotos('t', reply({ data: [], paging: { next: 'https://evil.example/' } }))));
+  await assert.rejects(all(pagePhotos('t', reply({ error: { message: 'bad token' } }), 'uploaded')), /bad token/);
+  await assert.rejects(all(pagePhotos('t', reply({ data: [], paging: { next: 'https://evil.example/' } }), 'uploaded')));
 });
 
 test('checks a token: page, expiry, and why it fails', async () => {
@@ -35,4 +35,51 @@ test('checks a token: page, expiry, and why it fails', async () => {
   assert.equal((await why({ error: { code: 190, message: 'Invalid OAuth access token' } })).state, 'fail');
   assert.match((await why({ id: '1', name: 'person' })).text, /บัญชีส่วนตัว/);
   assert.match(explain(new TypeError('Failed to fetch')).text, /อินเทอร์เน็ต/);
+});
+
+test('reads page details, permissions and albums', async () => {
+  const graph = (me, debug) => async (url) => ({ json: async () => (url.includes('debug_token') ? debug : me) });
+  const me = { id: '9', name: 'โรงเรียน', category: 'School', link: 'https://www.facebook.com/school', followers_count: 1200, about: 'เพจโรงเรียน' };
+  const got = await checkToken('t', graph(me, { data: { expires_at: 0, data_access_expires_at: 200, scopes: ['pages_show_list'], application: 'FindMyPic' } }));
+  assert.deepEqual([got.link, got.followers, got.dataExpires, got.app], ['https://www.facebook.com/school', 1200, 200000, 'FindMyPic']);
+  assert.deepEqual(missing(got.scopes), ['pages_read_engagement']);
+  assert.deepEqual(missing(null), []);
+  const pages = [{ data: [{ id: 'a1', name: 'กีฬาสี', count: 40 }], paging: { next: 'https://graph.facebook.com/n' } }, { data: [{ id: 'a2', name: 'ปัจฉิม' }] }];
+  assert.deepEqual(await pageAlbums('t', async () => ({ json: async () => pages.shift() })), [{ id: 'a1', name: 'กีฬาสี', count: 40 }, { id: 'a2', name: 'ปัจฉิม', count: 0 }]);
+});
+
+test('takes photos from one album, or from posts without duplicates', async () => {
+  const urls = [];
+  const one = async (url) => (urls.push(url), { json: async () => ({ data: [{ id: '5', images: [img(720)] }] }) });
+  const [photo] = await all(pagePhotos('t', one, 'a1'));
+  assert.equal(photo.postLink, null);
+  assert.match(urls[0], /graph\.facebook\.com\/a1\/photos\?/);
+
+  const pic = (id) => ({ type: 'photo', media: { image: { src: `small${id}` } }, target: { id }, url: `https://www.facebook.com/photo/?fbid=${id}` });
+  const post = {
+    data: [
+      { id: 'p1', permalink_url: 'https://www.facebook.com/p1', created_time: '2026-12-01T00:00:00', attachments: { data: [{ type: 'album', media: { image: { src: 'cover' } }, target: { id: 'x' }, subattachments: { data: [pic('1'), pic('2')] } }] } },
+      { id: 'p2', attachments: { data: [pic('2'), { type: 'share', media: { image: { src: 'ext' } }, target: { id: 'web' } }, { type: 'video_inline', media: { image: { src: 'v' } }, target: { id: 'vid' } }] } },
+      { id: 'p3' },
+    ],
+  };
+  const graph = async (url) => ({ json: async () => (url.includes('/me/posts') ? post : { images: [img(1600), img(320)] }) });
+  const got = await all(pagePhotos('t', graph, 'posts'));
+  assert.deepEqual(got.map((p) => p.id), ['fb:1', 'fb:2']);
+  assert.deepEqual([got[0].postLink, got[0].taken], ['https://www.facebook.com/p1', '2026-12-01T00:00:00']);
+  assert.equal(got[0].name, '2026-12-01');
+  assert.equal(await got[0].bigger(), 's1600');
+});
+
+test('everything at once: album photos keep their post, posts fill the rest, nothing twice', async () => {
+  const albumPhoto = { id: '1', name: ' กีฬาสี ', page_story_id: '9_77', created_time: '2026-11-01', images: [img(720)], album: { name: 'กีฬาสี' } };
+  const post = { id: '9_88', permalink_url: 'https://www.facebook.com/9_88', message: 'แชร์มา', attachments: { data: [
+    { type: 'photo', media: { image: { src: 'a' } }, target: { id: '1' } },
+    { type: 'photo', media: { image: { src: 'b' } }, target: { id: '2' } }] } };
+  const graph = async (url) => ({ json: async () => ({ data: url.includes('/me/posts') ? [post] : [albumPhoto] }) });
+  const got = await all(pagePhotos('t', graph));
+  assert.deepEqual(got.map((p) => [p.id, p.postLink, p.postText, p.album]), [
+    ['fb:1', 'https://www.facebook.com/9_77', 'กีฬาสี', 'กีฬาสี'],
+    ['fb:2', 'https://www.facebook.com/9_88', 'แชร์มา', null],
+  ]);
 });

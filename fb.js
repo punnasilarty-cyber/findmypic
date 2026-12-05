@@ -1,6 +1,13 @@
 // Photos a Page uploaded, via the official Graph API. Needs a Page access token
 // (pages_show_list, pages_read_engagement). The token is never stored or logged.
-const START = 'https://graph.facebook.com/me/photos?type=uploaded&fields=id,link,created_time,images,album%7Bname,link%7D&limit=100';
+const GRAPH = 'https://graph.facebook.com/';
+// page_story_id is the post the photo was published in; name is its caption
+const PHOTO_FIELDS = 'fields=id,link,name,created_time,page_story_id,images,album%7Bname,link%7D&limit=100';
+// a post's photos; subattachments are the pictures of a multi-photo post
+const ATTACH = 'type,media,target,url';
+const POST_FIELDS = `fields=id,permalink_url,message,created_time,attachments%7B${ATTACH},subattachments.limit(100)%7B${ATTACH}%7D%7D&limit=50`;
+// an 'album' attachment points at the album, not a photo: only its subattachments count
+const PHOTO_TYPES = new Set(['photo', 'cover_photo', 'profile_media']);
 
 // smallest rendition that is still wide enough to read faces, else the largest one
 export function pickImage(images, want = 1600) {
@@ -23,45 +30,128 @@ export function explain(error) {
   return { state: 'fail', text: error.code ? `Facebook ตอบว่า: ${error.message}` : 'ติดต่อ Facebook ไม่ได้ ตรวจอินเทอร์เน็ต' };
 }
 
-// Is this a Page token that works, which Page, and until when?
-// expires: ms time, 0 = no expiry date, null = Facebook did not say
+// Is this a Page token that works, which Page, what may it do, and until when?
+// expires: ms time, 0 = no expiry date, null = Facebook did not say; scopes null = not told
 export async function checkToken(token, get = fetch) {
   const ask = async (path) => {
-    const body = await (await get(`https://graph.facebook.com/${path}&access_token=${encodeURIComponent(token)}`)).json();
+    const body = await (await get(`${GRAPH}${path}&access_token=${encodeURIComponent(token)}`)).json();
     if (body.error) throw graphError(body.error);
     return body;
   };
   // only a Page has a category: a personal token must not import someone's own photos
-  const me = await ask('me?fields=id,name,category,picture%7Burl%7D');
+  const me = await ask('me?fields=id,name,category,link,about,fan_count,followers_count,picture.width(200)%7Burl%7D');
   if (!me.category) throw graphError({ code: 100, message: 'no category' });
-  let expires = null;
+  let data = {};
   try {
-    const { data } = await ask(`debug_token?input_token=${encodeURIComponent(token)}`);
-    if (typeof data?.expires_at === 'number') expires = data.expires_at * 1000;
+    ({ data = {} } = await ask(`debug_token?input_token=${encodeURIComponent(token)}`));
   } catch { /* some apps do not allow this; the connection itself is fine */ }
+  const time = (t) => (typeof t === 'number' ? t * 1000 : null);
   const picture = me.picture?.data?.url;
-  return { id: me.id, name: me.name, category: me.category, picture: picture?.startsWith('https://') ? picture : null, expires };
+  return {
+    id: me.id,
+    name: me.name,
+    category: me.category,
+    link: onFacebook(me.link) ?? `https://www.facebook.com/${me.id}`,
+    about: me.about ?? '',
+    followers: me.followers_count ?? me.fan_count ?? null,
+    picture: picture?.startsWith('https://') ? picture : null,
+    expires: time(data.expires_at),
+    dataExpires: time(data.data_access_expires_at) || null,
+    scopes: Array.isArray(data.scopes) ? data.scopes : null,
+    app: data.application ?? null,
+  };
 }
 
-export async function* pagePhotos(token, get = fetch) {
-  let url = `${START}&access_token=${encodeURIComponent(token)}`;
+// permissions the import needs, and the ones this token lacks (empty when Facebook did not tell)
+export const NEEDS = ['pages_show_list', 'pages_read_engagement'];
+export const missing = (scopes) => (scopes ? NEEDS.filter((s) => !scopes.includes(s)) : []);
+
+// follow Graph paging; the token travels with the URL, so never follow anywhere but Graph
+async function* pages(url, get) {
   while (url) {
-    // the token travels with the URL: never follow anywhere but Graph
-    if (!url.startsWith('https://graph.facebook.com/')) throw new Error('ลิงก์หน้าถัดไปไม่ใช่ของ Facebook');
+    if (!url.startsWith(GRAPH)) throw new Error('ลิงก์หน้าถัดไปไม่ใช่ของ Facebook');
     const body = await (await get(url)).json();
     if (body.error) throw graphError(body.error);
-    for (const p of body.data ?? []) {
-      const source = pickImage(p.images ?? []);
-      if (!source) continue;
-      yield {
-        id: `fb:${p.id}`,
-        name: p.created_time?.slice(0, 10) ?? p.id,
-        link: onFacebook(p.link),
-        album: p.album?.name ?? null,
-        albumLink: onFacebook(p.album?.link),
-        source,
-      };
-    }
+    yield* body.data ?? [];
     url = body.paging?.next;
+  }
+}
+
+export async function pageAlbums(token, get = fetch) {
+  const albums = [];
+  for await (const a of pages(`${GRAPH}me/albums?fields=id,name,count&limit=100&access_token=${encodeURIComponent(token)}`, get)) {
+    albums.push({ id: a.id, name: a.name, count: a.count ?? 0 });
+  }
+  return albums;
+}
+
+const text = (t) => t?.trim().slice(0, 2000) || null;
+// a post id is "<page>_<post>", which Facebook opens as a link
+const storyLink = (id) => (/^\d+_\d+$/.test(id ?? '') ? `https://www.facebook.com/${id}` : null);
+
+// from: 'all' = albums and posts together, 'uploaded' = every photo the Page uploaded,
+// 'posts' = pictures in the Page's posts (shared ones too), anything else = one album id
+export async function* pagePhotos(token, get = fetch, from = 'all') {
+  const key = `access_token=${encodeURIComponent(token)}`;
+  if (from === 'all') {
+    const seen = new Set();
+    for (const part of ['uploaded', 'posts']) {
+      for await (const item of pagePhotos(token, get, part)) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        yield item;
+      }
+    }
+    return;
+  }
+  if (from === 'posts') return yield* postPhotos(token, get);
+  const path = from === 'uploaded' ? 'me/photos?type=uploaded&' : `${encodeURIComponent(from)}/photos?`;
+  for await (const p of pages(`${GRAPH}${path}${PHOTO_FIELDS}&${key}`, get)) {
+    const source = pickImage(p.images ?? []);
+    if (!source) continue;
+    yield {
+      id: `fb:${p.id}`,
+      name: p.created_time?.slice(0, 10) ?? p.id,
+      link: onFacebook(p.link),
+      album: p.album?.name ?? null,
+      albumLink: onFacebook(p.album?.link),
+      postLink: storyLink(p.page_story_id),
+      postText: text(p.name),
+      taken: p.created_time ?? null,
+      source,
+    };
+  }
+}
+
+async function* postPhotos(token, get) {
+  const key = `access_token=${encodeURIComponent(token)}`;
+  const seen = new Set();
+  for await (const post of pages(`${GRAPH}me/posts?${POST_FIELDS}&${key}`, get)) {
+    const postLink = onFacebook(post.permalink_url);
+    for (const a of post.attachments?.data ?? []) {
+      for (const pic of [a, ...(a.subattachments?.data ?? [])]) {
+        const small = pic.media?.image?.src;
+        const photoId = pic.target?.id;
+        if (!PHOTO_TYPES.has(pic.type) || !small || !photoId || seen.has(photoId)) continue;
+        seen.add(photoId);
+        yield {
+          // same id as the album import, so a photo is never added twice
+          id: `fb:${photoId}`,
+          name: post.created_time?.slice(0, 10) ?? photoId,
+          link: onFacebook(pic.url) ?? postLink,
+          album: null,
+          albumLink: null,
+          postLink,
+          postText: text(post.message),
+          taken: post.created_time ?? null,
+          source: small,
+          // posts carry a ~720 px preview; ask for the full photo only when it is really imported
+          bigger: async () => {
+            const body = await (await get(`${GRAPH}${encodeURIComponent(photoId)}?fields=images&${key}`)).json();
+            return pickImage(body.images ?? []) ?? small;
+          },
+        };
+      }
+    }
   }
 }

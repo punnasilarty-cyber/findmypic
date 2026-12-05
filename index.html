@@ -7,7 +7,7 @@
   <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
   <meta name="theme-color" content="#16161a">
   <link rel="icon" href="logo-cut.png">
-  <link rel="stylesheet" href="style.css?v=0223751a">
+  <link rel="stylesheet" href="style.css?v=812f8f39">
 </head>
 <body>
   <div id="boot">
@@ -204,10 +204,25 @@
                 <div class="fb-page" id="fb-page" hidden>
                   <img id="fb-picture" alt="">
                   <div><b id="fb-name"></b><small id="fb-category"></small></div>
+                  <p class="fb-about" id="fb-about"></p>
                   <dl>
+                    <div><dt>ผู้ติดตาม</dt><dd id="fb-followers"></dd></div>
+                    <div><dt>อัลบั้ม</dt><dd id="fb-albums"></dd></div>
                     <div><dt>โทเคนหมดอายุ</dt><dd id="fb-expiry"></dd></div>
+                    <div><dt>อ่านข้อมูลเพจได้ถึง</dt><dd id="fb-data-expiry"></dd></div>
+                    <div><dt>แอปที่ออกโทเคน</dt><dd id="fb-app"></dd></div>
                     <div><dt>ตรวจล่าสุด</dt><dd id="fb-checked"></dd></div>
                   </dl>
+                  <ul class="fb-scopes" id="fb-scopes" aria-label="สิทธิ์ของโทเคน"></ul>
+                  <a class="button small fb-open" id="fb-link" target="_blank" rel="noopener">เปิดเพจใน Facebook</a>
+                  <label class="fb-source">ดึงรูปจาก
+                    <select id="fb-source">
+                      <option value="all">ทุกรูปในเพจ ทั้งโพสต์และอัลบั้ม (ไม่ซ้ำ)</option>
+                      <option value="uploaded">เฉพาะรูปในอัลบั้ม</option>
+                      <option value="posts">เฉพาะรูปในโพสต์ (รวมโพสต์ที่แชร์มา)</option>
+                      <optgroup label="อัลบั้มเดียว" id="fb-album-list"></optgroup>
+                    </select>
+                  </label>
                 </div>
                 <div class="row">
                   <button type="button" class="button primary" id="sync-button" disabled>ดึงรูปจากเพจนี้</button>
@@ -293,6 +308,6 @@
 
   <script src="boot.js?v=427f79bf"></script>
   <script type="module" src="fx.js"></script>
-  <script type="module" src="app.js?v=7052738e"></script>
+  <script type="module" src="app.js?v=6b049118"></script>
 </body>
 </html>

@@ -428,7 +428,8 @@ progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-c
 #albums li { padding: 4px 12px; border-radius: 99px; border: 1px solid rgba(247, 198, 0, 0.5); color: var(--yellow); font-size: 13px; }
 .source { padding: 0 12px 10px; font-size: 13px; overflow-wrap: anywhere; }
 .source p { margin: 0 0 4px; color: var(--muted); }
-.source a { color: var(--text); font-weight: 700; }
+.source a { display: block; margin: 0 0 4px; color: var(--text); font-weight: 700; }
+.source blockquote { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 6px; padding-left: 8px; border-left: 3px solid var(--line, #d9d8de); color: var(--text); white-space: pre-line; }
 #album-name { width: 100%; box-sizing: border-box; }
 .scanner summary { color: #fff; }
 .scanner #results figcaption { white-space: normal; }
@@ -590,6 +591,14 @@ progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-c
 .fb-page dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
 .fb-page dt { color: #55545e; }
 .fb-page dd { margin: 0; font-weight: 700; }
+.fb-page .fb-about { grid-column: 1 / -1; margin: 0; font-size: 14px; color: #55545e; white-space: pre-line; }
+.fb-page [hidden] { display: none; }
+.fb-scopes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fb-scopes li { padding: 3px 10px; border-radius: 999px; background: #dcf5e4; color: #14632f; font-size: 12px; }
+.fb-scopes li.no { background: #fde3df; color: #9b2415; font-weight: 700; }
+.fb-page .fb-open { grid-column: 1 / -1; justify-self: start; }
+.fb-source { grid-column: 1 / -1; display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid #bfe3ca; font-weight: 700; }
+.fb-source select { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #c9c8d0; border-radius: 10px; background: #fff; font: inherit; font-weight: 400; }
 .fb-count { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .fb-count div { padding: 10px 4px; border-radius: 12px; background: #f4f4f6; text-align: center; }
 .fb-count dt { font-size: 12px; color: #55545e; }

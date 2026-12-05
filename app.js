@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
-import { score } from './match.js';
-import { loadFaceReader, readFaces } from './face.js';
-import { pagePhotos, checkToken, explain } from './fb.js';
-import { filterPhotos, searchesByDay, toCsv } from './library.js';
+import { score } from './match.js?v=e5a4105a';
+import { loadFaceReader, readFaces } from './face.js?v=86685642';
+import { pagePhotos, checkToken, explain, pageAlbums, missing } from './fb.js?v=93c445d7';
+import { filterPhotos, searchesByDay, toCsv } from './library.js?v=8b0ad960';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 
@@ -118,17 +118,21 @@ function askRemoval(photoId) {
   return el('div', { className: 'tools' }, button);
 }
 
-// the album name and the way back to the Page
+// where a photo came from: the post and what it said, the album, and the photo itself on Facebook
 function source(r) {
+  const fb = (href) => (href?.startsWith('https://www.facebook.com/') ? href : null);
   const outside = (href, textContent) => el('a', { href, textContent, target: '_blank', rel: 'noopener' });
-  const album = r.album_link?.startsWith('https://www.facebook.com/') ? outside(r.album_link, r.album) : el('span', { textContent: r.album ?? 'ไม่ระบุอัลบั้ม' });
-  return el('div', { className: 'source' },
-    el('p', {}, 'อัลบั้ม: ', album),
-    r.fb_link ? outside(r.fb_link, 'เปิดโพสต์รูปนี้ในเพจ ↗') : el('p', { textContent: 'รูปที่โรงเรียนอัปโหลด' }));
+  const rows = [];
+  if (r.taken_at) rows.push(el('p', { textContent: `โพสต์เมื่อ ${new Date(r.taken_at).toLocaleDateString('th-TH', { dateStyle: 'long' })}` }));
+  if (r.post_text) rows.push(el('blockquote', { textContent: r.post_text, title: r.post_text }));
+  if (fb(r.post_link)) rows.push(outside(r.post_link, 'เปิดโพสต์ที่มีรูปนี้ ↗'));
+  if (r.album) rows.push(el('p', {}, 'อัลบั้ม: ', fb(r.album_link) ? outside(r.album_link, r.album) : r.album));
+  rows.push(fb(r.fb_link) ? outside(r.fb_link, 'เปิดรูปนี้ใน Facebook ↗') : el('p', { textContent: 'รูปที่โรงเรียนอัปโหลดเอง' }));
+  return el('div', { className: 'source' }, ...rows);
 }
 
 // rows from find_my_photos: { photo_id, name, fb_link, thumb_path, box, distance, sure }
-// plus { album, album_link } from photo_sources
+// plus { album, album_link, post_link, post_text, taken_at } from photo_sources
 function renderResults(rows) {
   const card = (r) => {
     const fig = figure(r, r);
@@ -220,8 +224,9 @@ sb.auth.onAuthStateChange((event, session) => {
 // --- admin: library ---
 async function removePhoto(photo) {
   if (photo.id.startsWith('fb:')) {
-    // keep the row hidden so the next sync does not bring it back
+    // keep the row hidden so the next sync does not bring it back, but erase its faces (PDPA s.37(3))
     must(await sb.from('photos').update({ hidden: true }).eq('id', photo.id));
+    must(await sb.from('faces').delete().eq('photo_id', photo.id));
   } else {
     must(await sb.from('photos').delete().eq('id', photo.id));
     await sb.storage.from('thumbs').remove([photo.thumb_path]);
@@ -288,7 +293,7 @@ const filtered = () => filterPhotos(library, { q: $('q').value, view: $('view').
 
 async function loadLibrary() {
   const rows = await readAll(() => sb.from('photos')
-    .select('id, name, fb_link, thumb_path, hidden, indexed_at, album, faces(count)')
+    .select('id, name, fb_link, thumb_path, hidden, indexed_at, album, album_link, post_link, post_text, taken_at, faces(count)')
     .order('indexed_at', { ascending: false }).order('id'));
   library = rows.map((p) => ({ ...p, faces: p.faces[0]?.count ?? 0 }));
   picked = new Set();
@@ -307,7 +312,7 @@ function renderLibrary() {
   $('library').replaceChildren(...list.slice(0, showing).map((photo) => {
     const fig = figure(photo);
     fig.append(el('p', { className: 'meta', textContent:
-      `${photo.album ? `${photo.album} · ` : ''}${photo.faces} ใบหน้า · ${date(photo.indexed_at)} · ${photo.id.startsWith('fb:') ? 'Facebook' : 'อัปโหลด'}` }));
+      `${photo.album ? `${photo.album} · ` : ''}${photo.faces} ใบหน้า · ${date(photo.indexed_at)} · ${photo.id.startsWith('fb:') ? 'Facebook' : 'อัปโหลด'}` }), source(photo));
     const tools = el('div', { className: 'tools' });
     if (photo.hidden) {
       const back = el('button', { className: 'button small', type: 'button', textContent: 'นำกลับมาแสดง' });
@@ -411,7 +416,7 @@ async function loadRequests() {
 
 // --- admin: adding photos ---
 // read faces here, then store a thumbnail, the photo row and its faces in Supabase
-async function addPhoto({ id, name, link = null, album = null, albumLink = null }, image) {
+async function addPhoto({ id, name, link = null, album = null, albumLink = null, postLink = null, postText = null, taken = null }, image) {
   const bitmap = await createImageBitmap(image);
   const canvas = await shrink(bitmap, bitmap.width, bitmap.height);
   const faces = await readFaces(canvas, true);
@@ -420,7 +425,7 @@ async function addPhoto({ id, name, link = null, album = null, albumLink = null 
   const path = `${crypto.randomUUID()}.jpg`;
   must(await sb.storage.from('thumbs').upload(path, blob, { contentType: 'image/jpeg' }));
   try {
-    must(await sb.from('photos').insert({ id, name, fb_link: link, thumb_path: path, album, album_link: albumLink }));
+    must(await sb.from('photos').insert({ id, name, fb_link: link, thumb_path: path, album, album_link: albumLink, post_link: postLink, post_text: postText, taken_at: taken }));
     if (faces.length) {
       const rows = faces.map((f) => ({ photo_id: id, embedding512: JSON.stringify(f.d), box: f.box, model: 'arcface-w600k_mbf' }));
       const { error } = await sb.from('faces').insert(rows);
@@ -437,7 +442,7 @@ async function addPhoto({ id, name, link = null, album = null, albumLink = null 
 
 function busy(on) {
   $('files').disabled = on || !ready || !isStaff;
-  $('check-button').disabled = $('token').disabled = on;
+  $('check-button').disabled = $('token').disabled = $('fb-source').disabled = on;
   $('sync-button').disabled = on || !ready || !isStaff || !fbToken;
 }
 
@@ -456,6 +461,39 @@ function expiryText(expires) {
   const minutes = Math.round((expires - Date.now()) / 60000);
   const left = minutes >= 2880 ? `${Math.round(minutes / 1440)} วัน` : minutes >= 120 ? `${Math.round(minutes / 60)} ชั่วโมง` : `${Math.max(0, minutes)} นาที`;
   return `${new Date(expires).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })} (อีก ${left})`;
+}
+const count = (n) => (n === null ? 'Facebook ไม่ได้บอก' : n.toLocaleString('th-TH'));
+function showPage(page) {
+  $('fb-name').textContent = page.name;
+  $('fb-category').textContent = `${page.category} · รหัสเพจ ${page.id}`;
+  $('fb-picture').hidden = !page.picture;
+  if (page.picture) $('fb-picture').src = page.picture;
+  $('fb-about').textContent = page.about;
+  $('fb-about').hidden = !page.about;
+  $('fb-followers').textContent = count(page.followers);
+  $('fb-expiry').textContent = expiryText(page.expires);
+  $('fb-data-expiry').textContent = page.dataExpires ? expiryText(page.dataExpires) : 'Facebook ไม่ได้บอก';
+  $('fb-app').textContent = page.app ?? 'Facebook ไม่ได้บอก';
+  $('fb-checked').textContent = new Date().toLocaleTimeString('th-TH');
+  $('fb-link').href = page.link;
+  const lacking = missing(page.scopes);
+  $('fb-scopes').replaceChildren(...(page.scopes ?? []).concat(lacking).map((scope) =>
+    el('li', { className: lacking.includes(scope) ? 'no' : '', textContent: `${lacking.includes(scope) ? 'ขาด' : 'มี'} ${scope}` })));
+  $('fb-scopes').hidden = !page.scopes;
+  $('fb-albums').textContent = 'กำลังนับ…';
+  $('fb-album-list').replaceChildren();
+  $('fb-source').value = 'all';
+  $('fb-page').hidden = false;
+}
+async function loadAlbums(token) {
+  try {
+    const albums = await pageAlbums(token);
+    if (token !== fbToken) return;
+    $('fb-albums').textContent = `${albums.length} อัลบั้ม · ${count(albums.reduce((n, a) => n + a.count, 0))} รูป`;
+    $('fb-album-list').replaceChildren(...albums.map((a) => el('option', { value: a.id, textContent: `${a.name} (${count(a.count)} รูป)` })));
+  } catch (error) {
+    if (token === fbToken) $('fb-albums').textContent = `อ่านรายการอัลบั้มไม่ได้: ${explain(error).text}`;
+  }
 }
 function disconnect() {
   fbToken = null;
@@ -484,14 +522,10 @@ $('sync').onsubmit = async (e) => {
     fbToken = token;
     $('token').value = '';
     $('token').placeholder = 'เชื่อมต่อแล้ว วางโทเคนใหม่เพื่อเปลี่ยน';
-    $('fb-name').textContent = page.name;
-    $('fb-category').textContent = `${page.category} · รหัสเพจ ${page.id}`;
-    $('fb-picture').hidden = !page.picture;
-    if (page.picture) $('fb-picture').src = page.picture;
-    $('fb-expiry').textContent = expiryText(page.expires);
-    $('fb-checked').textContent = new Date().toLocaleTimeString('th-TH');
-    $('fb-page').hidden = false;
-    fbState('ok');
+    showPage(page);
+    const lacking = missing(page.scopes);
+    fbState('ok', lacking.length ? `โทเคนยังไม่มีสิทธิ์ ${lacking.join(', ')} อาจดึงรูปไม่ได้` : '');
+    loadAlbums(token);
   } catch (error) {
     const why = explain(error);
     fbState(why.state, why.text);
@@ -509,21 +543,30 @@ $('sync-button').onclick = async () => {
   stopSync = false;
   Object.assign($('sync-stop'), { hidden: false, disabled: false });
   $('fb-count').hidden = false;
-  const known = new Set(library.map((p) => p.id));
+  const known = new Map(library.map((p) => [p.id, p]));
   const n = { seen: 0, added: 0, skipped: 0, failed: 0 };
+  let filled = 0;
   const show = () => Object.entries(n).forEach(([key, v]) => ($(`fb-${key}`).textContent = v));
   show();
   $('sync-status').textContent = 'กำลังขอรายการรูปจากเพจ…';
   let message;
   try {
-    for await (const item of pagePhotos(fbToken)) {
+    for await (const item of pagePhotos(fbToken, fetch, $('fb-source').value)) {
       if (stopSync) break;
       n.seen++;
-      if (known.has(item.id)) n.skipped++;
+      const old = known.get(item.id);
+      if (old) {
+        n.skipped++;
+        // photos imported before posts were tracked learn where they were posted
+        if (item.postLink && !old.post_link) {
+          const { error } = await sb.from('photos').update({ post_link: item.postLink, post_text: item.postText, taken_at: item.taken }).eq('id', item.id);
+          if (!error) filled++;
+        }
+      }
       else {
-        $('sync-status').textContent = `กำลังอ่านรูป ${item.album ? `จากอัลบั้ม ${item.album}` : item.name}…`;
+        $('sync-status').textContent = `กำลังอ่านรูป ${item.album ? `จาก${item.bigger ? '' : 'อัลบั้ม '}${item.album}` : item.name} (${item.name})…`;
         try {
-          const res = await fetch(item.source);
+          const res = await fetch(item.bigger ? await item.bigger().catch(() => item.source) : item.source);
           if (!res.ok) throw new Error(`โหลดรูปไม่ได้ (${res.status})`);
           await addPhoto(item, await res.blob());
           n.added++;
@@ -534,7 +577,7 @@ $('sync-button').onclick = async () => {
       }
       show();
     }
-    message = `${stopSync ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป`;
+    message = `${stopSync ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${filled ? ` · เติมข้อมูลโพสต์ให้รูปเดิม ${filled} รูป` : ''}`;
   } catch (error) {
     const why = explain(error);
     fbState(why.state, why.text);
