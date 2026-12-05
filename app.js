@@ -232,7 +232,7 @@ function showResults(first = false) {
   surest = sure;
   zipLabel();
   $('results').hidden = false;
-  $('memories-open').hidden = !found.length;
+  $('memories-open').hidden = $('share-go').hidden = !found.length;
   $('loose-hint').hidden = searchedAt === 'loose' || found.filter((r) => r.sure).length >= 3;
   $('sure').replaceChildren(...sections(sure));
   if (first && sure.length) {
@@ -384,6 +384,20 @@ function openMemories() {
   else $('mem-total').textContent = w.total.toLocaleString('th-TH');
 }
 $('memories-open').onclick = openMemories;
+
+// only the site's address is shared, never a photo or a result
+$('share-go').onclick = async () => {
+  const url = location.origin + location.pathname;
+  try {
+    if (navigator.share) return await navigator.share({ title: 'FindMyPic', text: 'หารูปกิจกรรมของตัวเองในคลังรูปโรงเรียน', url });
+    await navigator.clipboard.writeText(url);
+    $('share-go').textContent = 'คัดลอกลิงก์แล้ว';
+  } catch (error) {
+    // closing the share sheet is not a failure
+    if (error.name !== 'AbortError') $('share-go').textContent = url;
+  }
+};
+$('noface-retry').onclick = () => $('upload-open').click();
 $('memories-close').onclick = () => $('memories').close();
 $('memories').onclick = (e) => {
   if (e.target === $('memories')) $('memories').close();
@@ -1442,6 +1456,7 @@ function clearShots() {
 }
 function clearSearch() {
   $('results').hidden = true;
+  $('noface').hidden = true;
   lastQuery = null;
   confirmed.clear();
   rejected.clear();
@@ -1589,7 +1604,11 @@ async function useFiles(files) {
       if ($('shot').hidden) return;
     }
     if (!read.length) $('selfie-tips').open = true;
-    if (!read.length) return status(files.length > 1 ? 'ไม่พบใบหน้าในรูปที่เลือก ลองรูปที่เห็นหน้าชัดและตรงกว่านี้' : 'ไม่พบใบหน้าในรูปนี้ ลองรูปที่เห็นหน้าชัดและตรงกว่านี้');
+    if (!read.length) {
+      $('noface-text').textContent = files.length > 1 ? 'ไม่พบใบหน้าในรูปที่เลือก ลองรูปที่เห็นหน้าชัดและตรงกว่านี้' : 'ไม่พบใบหน้าในรูปนี้ ลองรูปที่เห็นหน้าชัดและตรงกว่านี้';
+      $('noface').hidden = false;
+      return status('');
+    }
     const { query, skipped } = combineSelfies(read.map((r) => r.d));
     for (const k of skipped) {
       notes.push(`รูปที่ ${read[k].i + 1} ดูไม่ใช่คนเดียวกับรูปแรก จึงไม่ใช้`);

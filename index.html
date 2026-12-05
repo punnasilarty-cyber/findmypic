@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=7ab4805a">
+  <link rel="stylesheet" href="style.css?v=35c58d57">
 </head>
 <body>
   <div id="boot">
@@ -207,11 +207,26 @@
             <img id="shot" alt="รูปที่คุณเลือก" hidden>
             <span class="drop-text"><b>เลือกรูปหน้าของคุณ 1–5 รูป</b><small>ลากมาวางได้ · ต่างมุม ต่างแสง ช่วยให้เจอมากขึ้น</small></span>
           </label>
+          <div class="noface" id="noface" role="alert" hidden>
+            <b id="noface-text"></b>
+            <button type="button" class="button small" id="noface-retry">ลองรูปใหม่</button>
+          </div>
           <ul class="shots" id="shots" aria-label="รูปที่ใช้ค้น" hidden></ul>
           <div class="sources">
             <button type="button" class="button primary" id="cam-open" disabled><svg aria-hidden="true"><use href="#i-camera"/></svg>ถ่ายรูป</button>
             <button type="button" class="button" id="upload-open" disabled><svg aria-hidden="true"><use href="#i-upload"/></svg>เลือกรูป</button>
           </div>
+          <figure class="teaser">
+            <div aria-hidden="true">
+              <img src="https://bukvoafoxemoppmsrekf.supabase.co/storage/v1/object/public/thumbs/41c9b17a-1e42-482d-9c64-233d509f6e1c.jpg" alt="" loading="lazy">
+              <img src="https://bukvoafoxemoppmsrekf.supabase.co/storage/v1/object/public/thumbs/48501e27-1b26-495f-b22e-47236f2c32a8.jpg" alt="" loading="lazy">
+              <img src="https://bukvoafoxemoppmsrekf.supabase.co/storage/v1/object/public/thumbs/a1718621-d86a-4e39-aba2-a96b363df16a.jpg" alt="" loading="lazy">
+              <img src="https://bukvoafoxemoppmsrekf.supabase.co/storage/v1/object/public/thumbs/e39641ae-a8e3-484d-935a-0cfece95fb95.jpg" alt="" loading="lazy">
+              <img src="https://bukvoafoxemoppmsrekf.supabase.co/storage/v1/object/public/thumbs/e3b1af8f-2e22-485d-a966-7146bddf23dc.jpg" alt="" loading="lazy">
+              <img src="https://bukvoafoxemoppmsrekf.supabase.co/storage/v1/object/public/thumbs/d5c6cb5d-c371-4bde-ba96-a002fcbc3a45.jpg" alt="" loading="lazy">
+            </div>
+            <figcaption>รูปของคุณอาจอยู่ในนี้</figcaption>
+          </figure>
           <!-- for browsers with no live camera: the phone's own camera app -->
           <input type="file" id="selfie-camera" accept="image/*" capture="user" hidden>
           <dialog class="cam" id="cam" aria-label="ถ่ายรูปหน้าของคุณ">
@@ -238,6 +253,7 @@
           <div class="results-head">
             <h2 id="sure-title"></h2>
             <button type="button" class="button memories-button" id="memories-open">✦ สรุปความทรงจำของฉัน</button>
+            <button type="button" class="button" id="share-go" hidden>ชวนเพื่อนมาหารูป</button>
           </div>
           <div class="zip-bar">
             <button type="button" class="button primary" id="more-go" hidden></button>
@@ -574,6 +590,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=77d1f128"></script>
-  <script type="module" src="app.js?v=1ed7ffcb"></script>
+  <script type="module" src="app.js?v=03328056"></script>
 </body>
 </html>

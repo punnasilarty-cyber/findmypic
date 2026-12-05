@@ -591,6 +591,16 @@ progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-c
 .agree input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--yellow); flex: none; }
 .finder #status { margin: 0; text-align: center; font-weight: 700; }
 .finder #status:empty { position: absolute; }
+.noface { display: grid; justify-items: center; gap: 8px; padding: 12px; border-radius: 12px; border: 2px solid #ff9d2e; background: rgba(255, 157, 46, 0.14); text-align: center; }
+#noface-retry { background: #ff9d2e; border-color: #ff9d2e; color: #141418; }
+.teaser { margin: 0; text-align: center; }
+.teaser div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.finder .teaser img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; filter: blur(3px) brightness(0.85); }
+.teaser figcaption { margin-top: 6px; font-size: 13px; color: #a9a8b0; }
+.drop:has(#shot:not([hidden])) ~ .teaser { display: none; }
+/* an empty box that can be used: a scan line over it says "press here" (motion on only) */
+.fx .drop:not(:has(input:disabled)):not(:has(#shot:not([hidden])))::before { content: ''; position: absolute; left: 8%; right: 8%; top: 12px; height: 2px; border-radius: 2px; background: var(--yellow); box-shadow: 0 0 16px 4px rgba(247, 198, 0, 0.45); animation: idle-scan 2.6s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes idle-scan { to { translate: 0 150px; } }
 .finder #reload-models { justify-self: center; }
 .finder { margin-block: 24px 40px; padding: 28px; border-radius: 28px; color: #fff; background: var(--black); border-bottom: 6px solid var(--yellow); }
 .finder #results { color: inherit; }
