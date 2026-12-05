@@ -93,6 +93,11 @@ label { display: block; font-weight: 700; margin-bottom: 8px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .card { border: 1px solid var(--line); border-top: 4px solid var(--yellow); border-radius: 8px; padding: 24px; margin-bottom: 16px; }
 .card h2 { margin-top: 0; font-size: 18px; }
+[data-page="support"] { text-align: center; }
+.donate { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 24px 0; }
+.donate figure { flex: 0 1 380px; margin: 0; padding: 12px; }
+.donate figure img { display: block; width: 100%; height: auto; aspect-ratio: auto; object-fit: contain; border-radius: 6px; background: #fff; }
+.donate figcaption { margin-top: 8px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; color: var(--text-2); }
 .check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--black); flex: none; }

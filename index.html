@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=0511258d">
+  <link rel="stylesheet" href="style.css?v=7a4f3823">
 </head>
 <body>
   <div id="boot">
@@ -257,6 +257,22 @@
     </section>
 
     <!-- แอดมิน -->
+    <section data-page="support" aria-labelledby="support-title" hidden>
+      <h1 id="support-title">สนับสนุน FindMyPic</h1>
+      <p>ใช้งานฟรี ไม่ต้องจ่ายก็ค้นรูปได้ · สนับสนุนตามสมัครใจ เพื่อเป็นค่าระบบเก็บรูป</p>
+      <div class="donate">
+        <figure class="card">
+          <img src="support-truemoney.png" alt="คิวอาร์โค้ดรับเงินผ่าน TrueMoney ชื่อ ปุณณศิลป์ นามวัฒน์" loading="lazy">
+          <figcaption><b>TrueMoney Wallet</b><br>ชื่อบัญชี: ปุณณศิลป์ นามวัฒน์<br>เบอร์: 09*-***-4168<br>สแกนด้วยแอป TrueMoney</figcaption>
+        </figure>
+        <figure class="card">
+          <img src="support-promptpay.png" alt="คิวอาร์โค้ดพร้อมเพย์ ชื่อ ปุณณศิลป์ นามวัฒน์" loading="lazy">
+          <figcaption><b>พร้อมเพย์</b><br>ชื่อบัญชี: ปุณณศิลป์ นามวัฒน์<br>สแกนด้วยแอปธนาคาร</figcaption>
+        </figure>
+      </div>
+      <p class="note">ผู้รับคือผู้จัดทำเว็บ (Punnasin Namwat) ไม่ใช่โรงเรียน · ตรวจชื่อผู้รับในแอปก่อนกดโอน</p>
+    </section>
+
     <section data-page="admin" aria-labelledby="admin-title" hidden>
       <h1 id="admin-title">แอดมิน</h1>
       <div data-login-slot="admin">
@@ -517,7 +533,7 @@
   <footer>
     <div>
       <p><b>FindMyPic · โรงเรียนสังขะวิทยาคม</b></p>
-      <p>จัดทำโดย Punnasin Namwat · <a href="privacy.html">ความเป็นส่วนตัว</a></p>
+      <p>จัดทำโดย Punnasin Namwat · <a href="privacy.html">ความเป็นส่วนตัว</a> · <a href="#/support">สนับสนุน</a></p>
       <p><button type="button" class="button small" id="install" hidden>ติดตั้งเป็นแอปบนเครื่องนี้</button></p>
       <p id="install-ios" hidden>ติดตั้งบน iPhone: กดปุ่มแชร์ใน Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"</p>
       <p class="draft">เว็บไซต์นี้ยังเป็นรุ่นเบต้า (Beta)</p>
@@ -528,6 +544,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=77d1f128"></script>
-  <script type="module" src="app.js?v=2dcd5386"></script>
+  <script type="module" src="app.js?v=48f7d3c7"></script>
 </body>
 </html>

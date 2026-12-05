@@ -30,7 +30,7 @@ if (SCHOOL_LOGO) {
 }
 
 // --- pages: #/ #/search #/help #/admin ---
-const PAGES = ['', 'search', 'help', 'admin'];
+const PAGES = ['', 'search', 'help', 'support', 'admin'];
 // a function declaration, so route() can use it from anywhere in the file
 function showTab(name) {
   for (const t of $('tabs').children) t.setAttribute('aria-pressed', t.dataset.tab === name);
