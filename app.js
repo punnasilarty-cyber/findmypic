@@ -177,6 +177,14 @@ $('say-open').onclick = async () => {
   $('say').showModal();
 };
 $('say-close').onclick = () => $('say').close();
+// from the results: the note starts with what the search found, in plain sight so it can be deleted
+$('rate-open').onclick = async () => {
+  await $('say-open').onclick();
+  const box = $('say-text');
+  if (!box.value || /^\(ค้นเจอ \d+ รูป\) $/.test(box.value)) box.value = `(ค้นเจอ ${found.filter((r) => r.sure).length} รูป) `;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+};
 $('say-form').onsubmit = async (event) => {
   event.preventDefault();
   const message = $('say-text').value.trim();
