@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
 import { pagePhotos, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js?v=d100368b';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead } from './library.js?v=b57078fa';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay } from './library.js?v=ac663543';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 
@@ -653,39 +653,65 @@ function renderSelection() {
   $('remove-selected').textContent = `ลบที่เลือก ${picked.size} รูป`;
 }
 
+// one photo in the library: the picture, one line about it, its links, and what can be done
+function libraryCard(photo) {
+  const src = thumbUrl(photo.thumb_path);
+  const fb = (href) => (href?.startsWith('https://www.facebook.com/') ? href : null);
+  const outside = (href, textContent) => el('a', { href, textContent, target: '_blank', rel: 'noopener' });
+  const links = el('p', { className: 'links' });
+  if (fb(photo.post_link)) links.append(outside(photo.post_link, 'โพสต์ ↗'));
+  if (fb(photo.fb_link)) links.append(outside(photo.fb_link, 'รูป ↗'));
+  const fig = el('figure', {},
+    el('a', { href: fb(photo.fb_link) ?? src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: photo.name, loading: 'lazy' })),
+    // a page photo is named by its date, which the section heading already says
+    el('p', { className: 'meta', title: photo.post_text ?? '', textContent: `${photo.id.startsWith('fb:') ? '' : `${photo.name} · `}${photo.faces ? `${photo.faces} ใบหน้า` : 'ไม่พบใบหน้า'}` }),
+    links);
+  const tools = el('div', { className: 'tools' });
+  if (photo.hidden) {
+    const back = el('button', { className: 'button small', type: 'button', textContent: 'นำกลับมาแสดง' });
+    back.onclick = async () => {
+      must(await sb.from('photos').update({ hidden: false }).eq('id', photo.id));
+      await loadAdmin();
+    };
+    tools.append(back);
+  } else {
+    const box = el('input', { type: 'checkbox', checked: picked.has(photo.id) });
+    box.onchange = () => {
+      picked[box.checked ? 'add' : 'delete'](photo.id);
+      renderSelection();
+    };
+    const del = el('button', { className: 'button small danger', type: 'button', textContent: 'ลบ' });
+    del.onclick = async () => {
+      if (!confirm(`ลบ "${photo.name}" ออกจากผลค้นหา?`)) return;
+      await removePhoto(photo);
+      await loadAdmin();
+    };
+    tools.append(el('label', { className: 'pick' }, box, 'เลือก'), del);
+  }
+  fig.append(tools);
+  return fig;
+}
+
 function renderLibrary() {
   const list = filtered();
+  const sort = $('sort').value;
   $('count').textContent = `พบ ${list.length} รูป`;
   $('more').hidden = list.length <= showing;
-  $('library').replaceChildren(...list.slice(0, showing).map((photo) => {
-    const fig = figure(photo);
-    fig.append(el('p', { className: 'meta', textContent:
-      `${photo.album ? `${photo.album} · ` : ''}${photo.faces} ใบหน้า · ${date(photo.indexed_at)} · ${photo.id.startsWith('fb:') ? 'Facebook' : 'อัปโหลด'}` }), source(photo));
-    const tools = el('div', { className: 'tools' });
-    if (photo.hidden) {
-      const back = el('button', { className: 'button small', type: 'button', textContent: 'นำกลับมาแสดง' });
-      back.onclick = async () => {
-        must(await sb.from('photos').update({ hidden: false }).eq('id', photo.id));
-        await loadAdmin();
-      };
-      tools.append(back);
-    } else {
-      const box = el('input', { type: 'checkbox', checked: picked.has(photo.id) });
-      box.onchange = () => {
-        picked[box.checked ? 'add' : 'delete'](photo.id);
-        renderSelection();
-      };
-      const del = el('button', { className: 'button small danger', type: 'button', textContent: 'ลบ' });
-      del.onclick = async () => {
-        if (!confirm(`ลบ "${photo.name}" ออกจากผลค้นหา?`)) return;
-        await removePhoto(photo);
-        await loadAdmin();
-      };
-      tools.append(el('label', { className: 'pick' }, box, 'เลือก'), del);
-    }
-    fig.append(tools);
-    return fig;
-  }));
+  const grid = (photos) => el('div', { className: 'grid small' }, ...photos.map(libraryCard));
+  let left = showing;
+  // sorted by number of faces, sections by day would break the order asked for
+  $('library').replaceChildren(...(sort === 'faces' ? [grid(list.slice(0, showing))] : byDay(list, sort).flatMap((g) => {
+    if (left <= 0) return [];
+    const shown = g.photos.slice(0, left);
+    left -= shown.length;
+    const title = g.day ? new Date(`${g.day}T00:00:00`).toLocaleDateString('th-TH', { dateStyle: 'long' }) : 'ไม่ทราบวันที่โพสต์';
+    const album = g.link?.startsWith('https://www.facebook.com/')
+      ? el('a', { href: g.link, textContent: `${g.album} ↗`, target: '_blank', rel: 'noopener' })
+      : el('span', { textContent: g.album });
+    return [el('section', {},
+      el('div', { className: 'day-head' }, el('h3', { textContent: title }), album, el('span', { textContent: `${g.photos.length} รูป` })),
+      grid(shown))];
+  })));
   renderSelection();
 }
 

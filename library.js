@@ -157,3 +157,18 @@ export async function* ahead(items, size, job) {
   }
   while (queue.length) yield queue.shift();
 }
+
+// The admin library in sections: one per day posted and album, in the order the day sort asks for.
+// Photos with no known day come last. Inside a section the incoming order is kept.
+export function byDay(list, sort = 'new') {
+  const groups = new Map();
+  for (const p of list) {
+    const day = p.taken_at ? new Date(p.taken_at).toLocaleDateString('sv') : '';
+    const album = p.album ?? (p.id.startsWith('fb:') ? 'จากโพสต์ของเพจ' : 'อัปโหลดเอง');
+    const key = `${day}|${album}`;
+    if (!groups.has(key)) groups.set(key, { day, album, link: p.album_link ?? null, photos: [] });
+    groups.get(key).photos.push(p);
+  }
+  const way = sort === 'old' ? 1 : -1;
+  return [...groups.values()].sort((a, b) => (!a.day) - (!b.day) || way * a.day.localeCompare(b.day) || a.album.localeCompare(b.album, 'th'));
+}

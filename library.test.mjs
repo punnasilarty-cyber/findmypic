@@ -100,3 +100,12 @@ test('work ahead keeps the order, never runs more than asked, and survives a fai
   assert.deepEqual(got, [0, 10, '2!', 30, 40]);
   assert.equal(most, 3);
 });
+
+test('the library splits into a section per day and album, unknown days last', async () => {
+  const { byDay } = await import('./library.js');
+  const p = (id, taken_at, album = null) => ({ id, taken_at, album });
+  const list = [p('fb:1', '2026-11-13T05:00:00+00:00', 'รูปภาพ'), p('file:x', null), p('fb:2', '2026-11-20T05:00:00+00:00'), p('fb:3', '2026-11-13T06:00:00+00:00', 'รูปภาพ')];
+  const got = byDay(list).map((g) => [g.day, g.album, g.photos.map((x) => x.id).join()]);
+  assert.deepEqual(got, [['2026-11-20', 'จากโพสต์ของเพจ', 'fb:2'], ['2026-11-13', 'รูปภาพ', 'fb:1,fb:3'], ['', 'อัปโหลดเอง', 'file:x']]);
+  assert.deepEqual(byDay(list, 'old').map((g) => g.day), ['2026-11-13', '2026-11-20', '']);
+});

@@ -882,3 +882,14 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 
 /* the wider search lets too many strangers in (owner, 2026-12-05): hidden, not removed */
 .loose-hint { display: none; }
+
+/* admin library: sections by day, short even cards */
+.library { display: grid; gap: 28px; }
+.day-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.day-head h3 { margin: 0; font-size: 18px; color: var(--text); }
+.day-head a { color: var(--text-2); }
+.library .grid.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.library figure .meta { padding: 8px 12px 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library .links { display: flex; gap: 14px; margin: 0; padding: 2px 12px 8px; font-size: 13px; min-height: 1.6em; }
+.library .links a { display: inline; }
+.library figure .tools { margin-top: auto; padding: 8px 12px; border-top: 1px solid var(--line); }
