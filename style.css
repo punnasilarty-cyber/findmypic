@@ -684,18 +684,9 @@ html.booting body > :not(#boot) *, html.booting body > :not(#boot) *::before, ht
 .login-logo { justify-self: center; width: 72px; height: 72px; }
 .button.google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; background: #fff; border: 1.5px solid #c9c6bb; }
 .button.google:hover:not(:disabled) { background: var(--soft); }
-.or { display: flex; align-items: center; gap: 12px; margin: 4px 0; color: var(--muted); font-size: 14px; }
-.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-.login-ask { display: grid; gap: 8px; text-align: left; }
-.login-ask input { width: 100%; }
-.login-ask .button { width: 100%; margin-top: 4px; }
-.login-sent { display: grid; gap: 8px; padding: 16px; border-radius: 12px; background: var(--yellow-soft); border: 1px solid #f0dd8f; text-align: left; }
-.login-sent p { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
-.login-sent .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .login-status { margin: 0; min-height: 1.7em; font-size: 14px; color: var(--text-2); }
 .login-status:empty { display: none; }
 .login-status.bad { padding: 10px 12px; border-radius: 10px; background: #fde3df; color: var(--bad); font-weight: 700; }
-.login-foot { font-size: 13px; }
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; }
 .avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--black); color: var(--yellow); font-weight: 700; }
 .account-name { flex: 1; display: grid; min-width: 0; line-height: 1.4; }
@@ -703,7 +694,7 @@ html.booting body > :not(#boot) *, html.booting body > :not(#boot) *::before, ht
 .account-name small { color: var(--muted); }
 .not-staff h2 { margin-top: 0; }
 
-/* --- search page: sign-in gate, account, strictness, several selfies --- */
+/* --- search page: sign-in gate, account, several selfies --- */
 #finder-body { display: grid; gap: 14px; min-width: 0; }
 .finder .login { margin: 4px 0 0; max-width: none; background: #fff; color: var(--text); border-top-color: var(--yellow); }
 .finder .no-access { background: #fff; color: var(--text); margin: 0; }
@@ -720,16 +711,6 @@ html.booting body > :not(#boot) *, html.booting body > :not(#boot) *::before, ht
 .me-name small { color: #a9a8b0; font-size: 12px; }
 .me-bar .button { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.25); }
 
-.strict { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.06); }
-.strict-label { grid-column: 1 / -1; padding: 0 6px; font-size: 13px; color: #a9a8b0; }
-.strict label { position: relative; cursor: pointer; }
-.strict input { position: absolute; opacity: 0; }
-.strict label span { display: grid; height: 100%; padding: 8px 6px; border-radius: 11px; text-align: center; font-weight: 700; font-size: 15px; line-height: 1.3; transition: background 0.25s var(--ease), color 0.25s var(--ease); }
-.strict label small { font-weight: 400; font-size: 11px; color: #a9a8b0; }
-.strict input:checked + span { background: var(--yellow); color: var(--black); }
-.strict input:checked + span small { color: #4a3b00; }
-.strict input:focus-visible + span { outline: 3px solid var(--yellow); outline-offset: 2px; }
-.strict label:hover input:not(:checked) + span { background: rgba(255, 255, 255, 0.08); }
 
 .shots { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; overflow-x: auto; }
 .shots li { position: relative; flex: none; }
@@ -786,4 +767,4 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 #access-form .row { display: flex; flex-wrap: wrap; gap: 8px; }
 #access-form .row input { flex: 1 1 240px; min-width: 0; }
 #feedback-bars li { grid-template-columns: 84px 1fr 40px; }
-@media (max-width: 420px) { .strict label small { display: none; } .memories h2 span { font-size: 76px; } }
+@media (max-width: 420px) { .memories h2 span { font-size: 76px; } }

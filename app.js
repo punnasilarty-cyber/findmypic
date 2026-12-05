@@ -37,12 +37,10 @@ function showTab(name) {
 }
 function route() {
   let name = location.hash.replace(/^#\/?/, '');
-  // a sign-in link that failed comes back as #error=…&error_description=…
+  // a sign-in that failed comes back as #error=…&error_description=…
   if (/(^|&)error_description=/.test(name)) {
     const why = new URLSearchParams(name);
-    loginSay(why.get('error_code') === 'otp_expired'
-      ? 'ลิงก์เข้าสู่ระบบหมดอายุหรือถูกใช้ไปแล้ว ขอลิงก์ใหม่ได้เลย'
-      : `เข้าสู่ระบบไม่สำเร็จ: ${why.get('error_description')}`, true);
+    loginSay(`เข้าสู่ระบบไม่สำเร็จ: ${why.get('error_description')}`, true);
     history.replaceState(null, '', '#/admin');
     name = 'admin';
   }
@@ -433,50 +431,6 @@ function loginSay(text, bad = false) {
   $('login-status').textContent = text;
   $('login-status').classList.toggle('bad', bad);
 }
-let resendTimer;
-function waitToResend(seconds = 60) {
-  clearInterval(resendTimer);
-  const tick = () => {
-    $('resend').disabled = seconds > 0;
-    $('resend').textContent = seconds > 0 ? `ส่งอีกครั้ง (${seconds})` : 'ส่งอีกครั้ง';
-    if (seconds-- <= 0) clearInterval(resendTimer);
-  };
-  tick();
-  resendTimer = setInterval(tick, 1000);
-}
-async function sendLink() {
-  const email = $('email').value.trim();
-  if (!$('email').checkValidity() || !email) return loginSay('ใส่อีเมลให้ถูกต้องก่อน', true);
-  $('send-link').disabled = $('resend').disabled = true;
-  loginSay('กำลังส่งลิงก์…');
-  // the link may open in a new tab, so remember where to land in storage, not in this page
-  localStorage.setItem('findmypic-after-login', here());
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-  $('send-link').disabled = false;
-  if (error) {
-    $('resend').disabled = false;
-    return loginSay(/rate limit|security purposes/i.test(error.message)
-      ? 'ขอลิงก์ถี่เกินไป รอสักครู่แล้วลองใหม่ หรือเข้าด้วย Google'
-      : `ส่งไม่สำเร็จ: ${error.message}`, true);
-  }
-  $('sent-to').textContent = email;
-  $('login-ask').hidden = true;
-  $('login-sent').hidden = false;
-  loginSay('');
-  waitToResend();
-}
-$('login').onsubmit = (e) => {
-  e.preventDefault();
-  sendLink();
-};
-$('resend').onclick = sendLink;
-$('change-email').onclick = () => {
-  clearInterval(resendTimer);
-  $('login-sent').hidden = true;
-  $('login-ask').hidden = false;
-  loginSay('');
-  $('email').focus();
-};
 // asked first: without the provider switched on, Google sign-in lands on a bare error page
 $('google').onclick = async () => {
   $('google').disabled = true;
@@ -484,7 +438,7 @@ $('google').onclick = async () => {
   try {
     const settings = await (await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } })).json();
     if (!settings.external?.google) {
-      loginSay('ยังไม่ได้เปิดการเข้าสู่ระบบด้วย Google ใช้ลิงก์ทางอีเมลไปก่อน', true);
+      loginSay('ยังไม่ได้เปิดการเข้าสู่ระบบด้วย Google แจ้งครูที่ดูแลระบบ', true);
     } else {
       localStorage.setItem('findmypic-after-login', here());
       const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
@@ -520,9 +474,6 @@ async function refreshAdmin(session) {
   $('ns-email').textContent = me;
   $('not-staff').hidden = !session || isStaff;
   if (session) {
-    clearInterval(resendTimer);
-    $('login-sent').hidden = true;
-    $('login-ask').hidden = false;
     $('google').disabled = false;
     loginSay('');
   }
@@ -1062,9 +1013,8 @@ $('add-admin').onsubmit = async (e) => {
 const MAX_SELFIES = 5;
 let scanning = false;
 let pending = null;
-let lastQuery = null; // the combined 512 numbers, kept only on this page to search again at another strictness
+let lastQuery = null; // the combined 512 numbers, kept only on this page to search again wider
 let searchedAt = 'normal';
-const strictness = () => document.querySelector('[name="strictness"]:checked')?.value ?? 'normal';
 function refreshButton() {
   $('selfie').disabled = scanning;
 }
@@ -1120,10 +1070,9 @@ function tryStart() {
 }
 
 // only these 512 numbers leave the device, never the image
-async function search(descriptor, done) {
+async function search(descriptor, done, level = 'normal') {
   status('กำลังค้นในคลังรูป…');
-  searchedAt = strictness();
-  const { data, error } = await sb.rpc('find_my_photos_512', { q: JSON.stringify(descriptor), strictness: searchedAt });
+  const { data, error } = await sb.rpc('find_my_photos_512', { q: JSON.stringify(descriptor), strictness: level });
   if (error) {
     if (error.code === '42501') {
       await refreshSearcher();
@@ -1132,22 +1081,19 @@ async function search(descriptor, done) {
     return status(error.message.includes('too many') ? 'ค้นบ่อยเกินไป รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
   }
   lastQuery = descriptor;
+  searchedAt = level;
   // without the sources the photos still show
   const { data: from } = data.length ? await sb.rpc('photo_sources', { ids: data.map((r) => r.photo_id) }) : { data: [] };
   const byId = new Map((from ?? []).map((s) => [s.photo_id, s]));
   renderResults(data.map((r) => ({ ...r, ...byId.get(r.photo_id) })));
+  // a wider search is asked for to see more, so its extra photos start open
+  $('maybe-box').open = level === 'loose';
   $('results').scrollIntoView();
   status(done);
 }
-// a new strictness searches again with the same numbers; the photos are not read twice
-for (const radio of document.querySelectorAll('[name="strictness"]')) {
-  radio.onchange = () => {
-    if (lastQuery && !scanning) search(lastQuery, 'ค้นใหม่ด้วยความเข้มงวดนี้แล้ว');
-  };
-}
+// the wider search reuses the same numbers; the photos are not read twice
 $('loose-try').onclick = () => {
-  document.querySelector('[name="strictness"][value="loose"]').checked = true;
-  if (lastQuery) search(lastQuery, 'ค้นแบบกว้างแล้ว');
+  if (lastQuery && !scanning) search(lastQuery, 'ค้นแบบกว้างแล้ว', 'loose');
 };
 
 $('selfie').onchange = (e) => {
