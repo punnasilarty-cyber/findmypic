@@ -1,13 +1,13 @@
 // Home page "card story": one set of picture cards that flies as a tunnel, folds into a drum,
 // then opens into a tilted wall and stays there. Plain WebGL, no library.
 // The cards show library photos chosen by eye: activities without close-up faces, no documents with names.
-// Drawn posters stand in until they load.
+// A card stays plain dark until its photo arrives.
 // To go back to the old hero, remove the <script src="story.js"> tag in index.html.
 
 import { SUPABASE_URL } from './config.js';
 
 // shortcut: a fixed list (visitors may not list the library). Edit it here to change the pictures;
-// a photo deleted from the library simply leaves its drawn poster in place.
+// a photo deleted from the library simply leaves its card dark.
 const PHOTOS = [
   'e39641ae-a8e3-484d-935a-0cfece95fb95', '5cdc5a42-cd05-42c8-969c-d17d92a6e9da', '48501e27-1b26-495f-b22e-47236f2c32a8',
   '70e7d9e5-efd0-4798-92c0-4e6f97e7945f', '43c779a9-f1b7-49f6-a74b-6d2b8d847624', 'e3b1af8f-2e22-485d-a966-7146bddf23dc',
@@ -121,9 +121,9 @@ export function progress(time) {
 
 // --- drawing ---
 
-const WORDS = ['กีฬาสี', 'ไหว้ครู', 'ค่ายพักแรม', 'วิชาการ', 'ลอยกระทง', 'วันเด็ก', 'ดนตรี', 'จิตอาสา',
-  'ทัศนศึกษา', 'ปัจฉิม', 'กีฬา', 'นิทรรศการ', 'วันครู', 'ชมรม', 'กิจกรรม', 'ประชุม'];
-const INKS = [['#1546e0', '#fff'], ['#f4f1e8', '#16161a'], ['#f7c600', '#16161a'], ['#1c1c22', '#f7c600'], ['#e8442e', '#fff']];
+// a running average of the time between frames, in ms; above SLOW the device is not keeping up
+export const pace = (average, dt) => average + (dt - average) * 0.05;
+export const SLOW = 24;
 
 // one picture per card, so none repeats: 48 on a wide screen, 35 on a narrow one
 const CELLS = 8; // the sheet holds 8 by 8 pictures of 256 px
@@ -137,53 +137,12 @@ function place(sheet, i, photo) {
     (i % CELLS) * 256, Math.floor(i / CELLS) * 256, 256, 256);
 }
 
-// 16 made-up posters on one sheet, 4 by 4
-function posters() {
-  const sheet = Object.assign(document.createElement('canvas'), { width: 2048, height: 2048 });
-  const g = sheet.getContext('2d');
-  for (let i = 0; i < 16; i++) {
-    const [back, ink] = INKS[i % INKS.length];
-    g.save();
-    g.translate((i % 4) * 512, Math.floor(i / 4) * 512);
-    g.scale(512 / 384, 1); // drawn as 3:4, kept in a square cell
-    g.fillStyle = back;
-    g.fillRect(0, 0, 384, 512);
-    const sky = g.createLinearGradient(0, 90, 0, 400);
-    sky.addColorStop(0, ['#8fd0ff', '#ffb36b', '#9be3a8', '#c9a6ff'][i % 4]);
-    sky.addColorStop(1, ['#fff3c4', '#ff6f91', '#1f7a5a', '#2b2f6b'][i % 4]);
-    g.fillStyle = sky;
-    g.fillRect(28, 120, 328, 300);
-    g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.beginPath();
-    g.arc(90 + (i % 5) * 50, 180, 30, 0, 7);
-    g.fill();
-    // a few people
-    g.fillStyle = 'rgba(22,22,26,0.82)';
-    for (let k = 0; k < 2 + (i % 3); k++) {
-      const x = 192 + (k - (1 + (i % 3)) / 2) * 82;
-      const y = 300 + ((i + k) % 3) * 14;
-      g.beginPath();
-      g.arc(x, y, 28, 0, 7);
-      g.fill();
-      g.beginPath();
-      g.ellipse(x, 420, 44, 420 - y - 22, 0, Math.PI, 0);
-      g.fill();
-    }
-    g.fillStyle = ink;
-    g.font = "700 60px 'LINE Seed Sans TH', 'Leelawadee UI', sans-serif";
-    g.fillText(WORDS[i], 28, 92, 328);
-    g.font = "400 22px 'LINE Seed Sans TH', 'Leelawadee UI', sans-serif";
-    g.fillText('โรงเรียนสังขะวิทยาคม', 28, 470, 328);
-    g.restore();
-  }
-  return sheet;
-}
-
-// the 16 posters repeated over the whole sheet, until the photos arrive
+// the sheet before any photo is in it: every cell plain dark
 function blank() {
   const sheet = Object.assign(document.createElement('canvas'), { width: 2048, height: 2048 });
-  const drawn = posters();
-  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) sheet.getContext('2d').drawImage(drawn, x * 1024, y * 1024, 1024, 1024);
+  const g = sheet.getContext('2d');
+  g.fillStyle = '#1c1c20';
+  g.fillRect(0, 0, 2048, 2048);
   return sheet;
 }
 
@@ -274,25 +233,28 @@ function start(story) {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   };
-  upload(blank());
+  const sheet = blank();
+  upload(sheet);
   const image = async (src) => {
     const img = Object.assign(new Image(), { crossOrigin: 'anonymous', src });
     await img.decode();
     return img;
   };
-  (async () => {
-    await document.fonts.ready;
-    const sheet = blank();
-    upload(sheet);
-    // shortcut: chosen once at load; a screen turned from tall to wide shows drawn posters on the extra cards
-    const wanted = PHOTOS.slice(0, canvas.clientWidth < canvas.clientHeight ? 35 : 48);
+  // photos are fetched for as many cards as are on screen: more only if the screen turns wide
+  let asked = 0;
+  const fill = async (n) => {
+    if (n <= asked) return;
+    let from = asked;
+    asked = n;
     // in dozens, so the first pictures show without waiting for the last
-    for (let from = 0; from < wanted.length; from += 12) {
-      await Promise.allSettled(wanted.slice(from, from + 12).map(async (id, k) =>
-        place(sheet, from + k, await image(`${SUPABASE_URL}/storage/v1/object/public/thumbs/${id}.jpg`))));
+    for (; from < n; from += 12) {
+      await Promise.allSettled(PHOTOS.slice(from, Math.min(from + 12, n)).map(async (id, k) => {
+        const i = from + k;
+        place(sheet, i, await image(`${SUPABASE_URL}/storage/v1/object/public/thumbs/${id}.jpg`));
+      }));
       upload(sheet);
     }
-  })();
+  };
 
   const old = document.querySelector('.show');
   story.hidden = false;
@@ -310,6 +272,8 @@ function start(story) {
   let last = 0;
   let born = 0;
   let nextWord = 0;
+  let average = 16;
+  let lite = false;
   const project = ([x, y, z]) => { const w = Math.max(0.5, DISTANCE - z); return [(x * FOCAL) / w, (y * FOCAL) / w]; };
   const add = (a, b, k) => a.map((v, i) => v + b[i] * k);
 
@@ -337,7 +301,13 @@ function start(story) {
       word.animate([{ transform: 'translateY(0.6em)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(0.2,0.8,0.2,1)' });
     }
 
-    const ratio = Math.min(1.25, devicePixelRatio || 1);
+    // a device that cannot keep up gets a smaller canvas and no motion smear for the rest of the visit
+    // (not judged in the first seconds, which are busy with loading)
+    if (!lite && time > 3) {
+      average = pace(average, dt);
+      lite = average > SLOW;
+    }
+    const ratio = lite ? 0.8 : Math.min(1.25, devicePixelRatio || 1);
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
@@ -347,6 +317,7 @@ function start(story) {
     gl.uniform1f(at.uAspect, aspect);
 
     const n = aspect < 1 ? 35 : 48;
+    fill(n);
     const burst = 1 - (1 - clamp(time / 1.8)) ** 3; // at first the cards fly out of the middle
     const cards = Array.from({ length: n }, (_, i) => ({ i, ...pose(i, n, p, time, aspect) }));
     // far ones first, so near ones cover them
@@ -384,7 +355,7 @@ function start(story) {
       gl.uniform3fv(at.uX, X);
       gl.uniform3fv(at.uY, Y);
       gl.uniform3fv(at.uN, normal.map((v) => (v / size) * reach));
-      gl.uniform2f(at.uBlur, bx, by);
+      gl.uniform2f(at.uBlur, lite ? 0 : bx, lite ? 0 : by);
       gl.uniform1f(at.uBend, k.bend);
       gl.uniform2f(at.uCell, k.i % CELLS, Math.floor(k.i / CELLS));
       gl.uniform1f(at.uAlpha, k.alpha);

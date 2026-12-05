@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pose, progress, LENGTH, DISTANCE } from './story.js';
+import { pose, progress, pace, SLOW, LENGTH, DISTANCE } from './story.js';
 
 test('every card stays a real number in front of the camera through the whole story', () => {
   for (const aspect of [0.5, 1.7]) {
@@ -29,4 +29,11 @@ test('the show starts as the flying ring, reaches the wall without a jump and st
     before = p;
     if (t > LENGTH) assert.equal(p, 1);
   }
+});
+
+test('only a steadily slow device is treated as slow, not one hitch', () => {
+  assert.ok(pace(16, 50) < SLOW);
+  let average = 16;
+  for (let i = 0; i < 40; i++) average = pace(average, 40);
+  assert.ok(average > SLOW);
 });

@@ -1058,5 +1058,6 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 .story-end { background: radial-gradient(closest-side, rgba(11, 11, 12, 0.94), rgba(11, 11, 12, 0.6) 55%, transparent); }
 .story-end h2 { text-shadow: 0 2px 6px #000, 0 0 36px #000; }
 /* a slow ring around the way in (motion on only) */
-.fx .story .story-foot .button.primary { animation: invite 2.4s ease-out infinite; }
-@keyframes invite { 0% { box-shadow: 0 0 0 0 rgba(247, 198, 0, 0.65); } 70%, 100% { box-shadow: 0 0 0 18px rgba(247, 198, 0, 0); } }
+.fx .story .story-foot .button.primary { position: relative; }
+.fx .story .story-foot .button.primary::after { content: ''; position: absolute; inset: -2px; border: 2px solid var(--yellow); border-radius: 99px; pointer-events: none; animation: invite 2.4s ease-out infinite; }
+@keyframes invite { 0% { opacity: 0.9; transform: none; } 70%, 100% { opacity: 0; transform: scale(1.18, 1.5); } }
