@@ -759,9 +759,6 @@ html.booting body > :not(#boot) *, html.booting body > :not(#boot) *::before, ht
 
 .results-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .results-head h2 { margin: 0; }
-.memories-button { position: relative; overflow: hidden; border: 0; color: var(--black);
-  background: linear-gradient(110deg, #f7c600, #ffe680 45%, #f7c600 55%, #ffb800); background-size: 220% 100%; }
-html.fx .memories-button { animation: shine 3.5s var(--ease) infinite; }
 @keyframes shine { 0%, 60% { background-position: 100% 0; } 100% { background-position: -120% 0; } }
 .loose-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; color: #c9c8d0; }
 
@@ -938,6 +935,11 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 .zip-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .zip-bar:has(#zip-go[hidden]) { display: none; }
 .zip-bar .note { margin: 0; }
+.results-head h2 { text-align: center; width: 100%; }
+.zip-bar { justify-content: center; }
+.results-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 12px; }
+.results-tools:has(#memories-open[hidden]) { display: none; }
+.how-cards { text-align: center; }
 .day-head .button { margin-left: auto; align-self: center; }
 footer .button { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.5); }
 
