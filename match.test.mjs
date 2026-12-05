@@ -12,3 +12,16 @@ test('helpers', () => {
   addUnique(faces, { box: [3, 3, 1, 1] });
   assert.equal(faces.length, 2);
 });
+
+test('several selfies of one person become one unit query; someone else is left out', async () => {
+  const { combineSelfies } = await import('./match.js');
+  const unit = (v) => v.map((x) => x / Math.hypot(...v));
+  const me = unit([1, 0.2, 0]);
+  const meAgain = unit([1, -0.2, 0]);
+  const other = unit([0, 0, 1]);
+  const { query, skipped } = combineSelfies([me, meAgain, other]);
+  assert.deepEqual(skipped, [2]);
+  assert.ok(Math.abs(Math.hypot(...query) - 1) < 1e-9);
+  assert.ok(Math.abs(query[0] - 1) < 1e-9 && Math.abs(query[1]) < 1e-9);
+  assert.deepEqual(combineSelfies([me]).query.map((x) => +x.toFixed(6)), me.map((x) => +x.toFixed(6)));
+});

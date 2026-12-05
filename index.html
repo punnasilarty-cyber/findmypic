@@ -7,7 +7,7 @@
   <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
   <meta name="theme-color" content="#16161a">
   <link rel="icon" href="logo-cut.png">
-  <link rel="stylesheet" href="style.css?v=812f8f39">
+  <link rel="stylesheet" href="style.css?v=9c0bfcf3">
 </head>
 <body>
   <div id="boot">
@@ -70,7 +70,7 @@
       <dl class="stats" aria-live="polite" data-reveal>
         <div><dt>รูปในคลัง</dt><dd id="stat-photos">–</dd></div>
         <div><dt>ใบหน้าที่ค้นได้</dt><dd id="stat-faces">–</dd></div>
-        <div><dt>อัปเดตล่าสุด</dt><dd id="stat-updated">–</dd></div>
+        <div><dt>อัปเดตถึงโพสต์</dt><dd id="stat-updated">–</dd></div>
       </dl>
 
       <h2 class="big-title" id="how" data-reveal>ใช้งาน <em>3 ขั้นตอน</em></h2>
@@ -122,11 +122,39 @@
     <section data-page="search" aria-labelledby="find-title" hidden>
       <div class="finder">
         <h1 id="find-title">ค้นหารูปของคุณ</h1>
-        <label class="drop" id="drop">
-          <input type="file" id="selfie" accept="image/*" disabled>
-          <img id="shot" alt="รูปที่คุณเลือก" hidden>
-          <span class="drop-text"><b>เลือกรูปหน้าของคุณ</b><small>หรือลากรูปมาวางตรงนี้ · เห็นหน้าชัด คนเดียว</small></span>
-        </label>
+        <p class="fresh" id="fresh" hidden></p>
+        <div class="inapp" id="inapp" role="alert" hidden>
+          <b>เปิดอยู่ในแอป <span id="inapp-name"></span></b>
+          <p>แอปนี้ไม่ยอมให้เข้าสู่ระบบด้วย Google กดปุ่มด้านล่างเพื่อเปิดในเบราว์เซอร์ หรือกด ⋯ มุมขวาบน แล้วเลือก "เปิดในเบราว์เซอร์"</p>
+          <div class="row">
+            <a class="button primary small" id="inapp-open" href="#">เปิดในเบราว์เซอร์</a>
+            <button type="button" class="button small" id="inapp-copy">คัดลอกลิงก์</button>
+          </div>
+        </div>
+        <div data-login-slot="search"></div>
+        <div class="card no-access" id="no-access" hidden>
+          <h2>บัญชีนี้ยังค้นรูปไม่ได้</h2>
+          <p>ระบบเปิดให้ค้นเฉพาะบัญชีของโรงเรียน <b id="na-email"></b> ยังไม่อยู่ในรายชื่อ ออกจากระบบแล้วเข้าด้วยอีเมลโรงเรียน หรือแจ้งครูที่ดูแลระบบ</p>
+          <button type="button" class="button primary" id="na-logout">ออกจากระบบ</button>
+        </div>
+        <div id="finder-body" hidden>
+          <div class="me-bar">
+            <span class="avatar" id="me-avatar" aria-hidden="true"></span>
+            <span class="me-name"><b id="me-email"></b><small>ค้นได้ชั่วโมงละ 30 ครั้ง</small></span>
+            <button type="button" class="button small" id="me-logout">ออกจากระบบ</button>
+          </div>
+          <div class="strict" role="radiogroup" aria-label="ความเข้มงวด">
+            <span class="strict-label">ความเข้มงวด</span>
+            <label><input type="radio" name="strictness" value="loose"><span>หาแบบกว้าง<small>เจอมากขึ้น อาจมีคนหน้าคล้าย</small></span></label>
+            <label><input type="radio" name="strictness" value="normal" checked><span>ปกติ<small>สมดุล แนะนำ</small></span></label>
+            <label><input type="radio" name="strictness" value="strict"><span>เข้มงวด<small>เฉพาะรูปที่ใช่แน่</small></span></label>
+          </div>
+          <label class="drop" id="drop">
+            <input type="file" id="selfie" accept="image/*" multiple disabled>
+            <img id="shot" alt="รูปที่คุณเลือก" hidden>
+            <span class="drop-text"><b>เลือกรูปหน้าของคุณ 1–5 รูป</b><small>ลากมาวางได้ · ต่างมุม ต่างแสง ช่วยให้เจอมากขึ้น</small></span>
+          </label>
+          <ul class="shots" id="shots" aria-label="รูปที่ใช้ค้น" hidden></ul>
         <label class="agree">
           <input type="checkbox" id="consent">
           <span>ฉันยินยอมให้อ่านใบหน้าจากรูปนี้ เพื่อค้นหารูปของฉันเท่านั้น · อ่านในเครื่อง รูปไม่ถูกอัปโหลด · เอาติ๊กออกได้ทุกเมื่อ <a class="nowrap" href="privacy.html">รายละเอียด</a></span>
@@ -134,14 +162,23 @@
         <p id="status" role="status" aria-live="polite">กำลังโหลดตัวอ่านใบหน้า…</p>
         <button type="button" class="button primary" id="reload-models" hidden>ลองโหลดใหม่</button>
         <section id="results" hidden>
-          <h2 id="sure-title"></h2>
-          <ul id="albums" aria-label="อัลบั้มที่พบ"></ul>
+          <div class="results-head">
+            <h2 id="sure-title"></h2>
+            <button type="button" class="button memories-button" id="memories-open">✦ สรุปความทรงจำของฉัน</button>
+          </div>
+          <p class="loose-hint" id="loose-hint" hidden>เจอน้อยไปไหม <button type="button" class="button small" id="loose-try">ลองหาแบบกว้าง</button></p>
+          <div class="result-filter" id="result-filter" hidden>
+            <label>ที่มา <select id="rf-group"></select></label>
+            <label>ช่วงเวลา <select id="rf-month"></select></label>
+            <span class="note" id="rf-count" role="status"></span>
+          </div>
           <div id="sure" class="grid found"></div>
           <details id="maybe-box">
             <summary id="maybe-title"></summary>
             <div id="maybe" class="grid found"></div>
           </details>
         </section>
+        </div>
       </div>
 
     </section>
@@ -149,19 +186,45 @@
     <!-- แอดมิน -->
     <section data-page="admin" aria-labelledby="admin-title" hidden>
       <h1 id="admin-title">แอดมิน</h1>
-      <form id="login" class="card">
-        <button type="button" class="button primary big" id="google">เข้าสู่ระบบด้วย Google</button>
-        <p class="note">ใช้บัญชี Google ที่อีเมลตรงกับอีเมลแอดมิน · หรือรับลิงก์ทางอีเมล</p>
-        <label for="email">อีเมลแอดมิน</label>
-        <div class="row">
-          <input type="email" id="email" required autocomplete="email">
-          <button class="button">ส่งลิงก์เข้าสู่ระบบ</button>
+      <div data-login-slot="admin">
+      <form id="login" class="card login">
+        <img class="login-logo" src="logo-cut.png" alt="" width="72" height="72">
+        <h2 id="login-title">เข้าสู่ระบบสำหรับแอดมิน</h2>
+        <p class="note" id="login-why">สำหรับครูและแอดมินที่ดูแลรูปกิจกรรม</p>
+        <button type="button" class="button google big" id="google">
+          <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+          เข้าสู่ระบบด้วย Google
+        </button>
+        <p class="or"><span>หรือรับลิงก์ทางอีเมล</span></p>
+        <div id="login-ask" class="login-ask">
+          <label for="email">อีเมล</label>
+          <input type="email" id="email" required autocomplete="email" inputmode="email" placeholder="name@example.com">
+          <button class="button primary big" id="send-link">ส่งลิงก์เข้าสู่ระบบ</button>
         </div>
-        <p id="login-status" class="note" role="status" aria-live="polite">ระบบจะส่งลิงก์เข้าสู่ระบบไปที่อีเมล ไม่ต้องใช้รหัสผ่าน</p>
+        <div id="login-sent" class="login-sent" hidden>
+          <b>ส่งลิงก์ไปแล้ว</b>
+          <p>เปิดอีเมล <strong id="sent-to"></strong> แล้วกดลิงก์ในเครื่องนี้ ถ้าไม่เจอให้ดูในโฟลเดอร์จดหมายขยะ</p>
+          <div class="row">
+            <button type="button" class="button small" id="resend" disabled>ส่งอีกครั้ง</button>
+            <button type="button" class="button small" id="change-email">เปลี่ยนอีเมล</button>
+          </div>
+        </div>
+        <p id="login-status" class="login-status" role="status" aria-live="polite"></p>
+        <p class="note login-foot">ไม่ต้องใช้รหัสผ่าน · เครื่องนี้จะจำการเข้าสู่ระบบไว้จนกว่าจะกดออก</p>
       </form>
+      </div>
 
       <div id="signed" hidden>
-        <p class="who"><span id="who"></span> <button type="button" class="button" id="logout">ออกจากระบบ</button></p>
+        <div class="account">
+          <span class="avatar" id="avatar" aria-hidden="true"></span>
+          <div class="account-name"><b id="who"></b><small id="role"></small></div>
+          <button type="button" class="button small" id="logout">ออกจากระบบ</button>
+        </div>
+        <div class="card not-staff" id="not-staff" hidden>
+          <h2>บัญชีนี้ยังไม่ได้เป็นแอดมิน</h2>
+          <p>ขอให้แอดมินที่มีอยู่เพิ่มอีเมล <b id="ns-email"></b> ในแท็บ "ผู้ใช้" แล้วกดตรวจอีกครั้ง หรือออกจากระบบแล้วเข้าด้วยบัญชีอื่น</p>
+          <button type="button" class="button primary" id="recheck">ตรวจอีกครั้ง</button>
+        </div>
 
         <div data-staff hidden>
           <div class="tabs" id="tabs">
@@ -174,8 +237,30 @@
 
           <div data-panel="overview">
             <dl class="kpis" id="kpis"></dl>
+            <div class="cards">
+              <div class="card">
+                <h2>รูปมาจากไหน</h2>
+                <ul class="bars" id="kinds"></ul>
+              </div>
+              <div class="card">
+                <h2>อัลบั้มและโพสต์ที่มีรูปมากสุด</h2>
+                <ol class="top" id="top-groups"></ol>
+              </div>
+            </div>
             <div class="card">
-              <h2>การค้นหา 7 วันล่าสุด</h2>
+              <h2>ผลตอบรับ "ไม่ใช่รูปเรา"</h2>
+              <p class="note" id="feedback-note"></p>
+              <ul class="bars" id="feedback-bars"></ul>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h2>การค้นหา</h2>
+                <select id="search-days" aria-label="ช่วงเวลา">
+                  <option value="7">7 วันล่าสุด</option>
+                  <option value="14">14 วันล่าสุด</option>
+                  <option value="30">30 วันล่าสุด</option>
+                </select>
+              </div>
               <p class="note" id="search-note"></p>
               <ul class="bars" id="days"></ul>
             </div>
@@ -283,6 +368,16 @@
           </div>
 
           <div data-panel="users" hidden>
+            <form id="access-form" class="card">
+              <h2>ใครค้นรูปได้</h2>
+              <p class="note">ใส่โดเมนอีเมลโรงเรียน เช่น <code>@school.ac.th</code> หรืออีเมลรายคน · ถ้ายังไม่ใส่อะไร ทุกบัญชีที่เข้าสู่ระบบค้นได้ แอดมินค้นได้เสมอ</p>
+              <div class="row">
+                <input type="text" id="access-value" required autocomplete="off" spellcheck="false" placeholder="@school.ac.th หรือ name@gmail.com" aria-label="โดเมนหรืออีเมล">
+                <button class="button primary">เพิ่ม</button>
+              </div>
+              <p id="access-status" class="note" role="status" aria-live="polite"></p>
+              <ul class="chips" id="access-list"></ul>
+            </form>
             <form id="add-admin" class="card">
               <label for="admin-email">เพิ่มแอดมินด้วยอีเมล</label>
               <div class="row">
@@ -298,6 +393,37 @@
     </section>
   </main>
 
+  <dialog id="memories" class="memories" aria-labelledby="memories-title">
+    <div class="memories-card" id="memories-card">
+      <div class="stars" aria-hidden="true"></div>
+      <p class="memories-kicker">FindMyPic · ความทรงจำของฉัน</p>
+      <h2 id="memories-title"><span id="mem-total">0</span><small>รูปที่มีฉัน</small></h2>
+      <dl class="memories-grid" id="mem-grid"></dl>
+      <div class="memories-timeline" id="mem-timeline" aria-label="จำนวนรูปรายเดือน"></div>
+      <p class="memories-foot" id="mem-foot"></p>
+    </div>
+    <div class="memories-actions">
+      <button type="button" class="button primary" id="memories-save">บันทึกเป็นรูป</button>
+      <button type="button" class="button" id="memories-close">ปิด</button>
+    </div>
+  </dialog>
+
+  <dialog id="viewer" class="photo-viewer" aria-label="ดูรูป">
+    <div class="viewer-bar">
+      <span id="viewer-count" class="viewer-count"></span>
+      <button type="button" class="button small" id="viewer-ring" aria-pressed="true">กรอบหน้าฉัน</button>
+      <button type="button" class="button small" id="viewer-download">ดาวน์โหลด</button>
+      <button type="button" class="button small" id="viewer-notme">ไม่ใช่รูปเรา</button>
+      <button type="button" class="button small" id="viewer-close">ปิด</button>
+    </div>
+    <div class="viewer-stage" id="viewer-stage">
+      <button type="button" class="viewer-nav" id="viewer-prev" aria-label="รูปก่อนหน้า">‹</button>
+      <figure class="viewer-photo"><img id="viewer-img" alt=""><span class="ring" id="viewer-box" hidden></span></figure>
+      <button type="button" class="viewer-nav" id="viewer-next" aria-label="รูปถัดไป">›</button>
+    </div>
+    <div class="viewer-info" id="viewer-info"></div>
+  </dialog>
+
   <footer>
     <div>
       <p><b>FindMyPic · โรงเรียนสังขะวิทยาคม</b></p>
@@ -308,6 +434,6 @@
 
   <script src="boot.js?v=427f79bf"></script>
   <script type="module" src="fx.js"></script>
-  <script type="module" src="app.js?v=6b049118"></script>
+  <script type="module" src="app.js?v=f21947cb"></script>
 </body>
 </html>

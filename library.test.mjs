@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterPhotos, searchesByDay, toCsv } from './library.js';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults } from './library.js';
 
 const photos = [
   { id: 'fb:1', name: 'กีฬาสี', hidden: false, indexed_at: '2026-01-01', faces: 5 },
@@ -32,4 +32,44 @@ test('csv quotes text and defuses formulas', () => {
   const csv = toCsv([{ name: '=HYPERLINK("x")', faces: 1, hidden: false, indexed_at: 'd', fb_link: null }]);
   assert.ok(csv.startsWith('﻿'));
   assert.ok(csv.includes(`"'=HYPERLINK(""x"")","1","แสดง","d",""`));
+});
+
+test('groups photos by album, post, unknown Page photo and upload', () => {
+  const rows = [
+    { photo_id: 'fb:1', album: 'กีฬาสี', taken_at: '2026-11-03T00:00:00Z', faces: 3 },
+    { photo_id: 'fb:2', album: 'กีฬาสี', taken_at: '2026-12-01T00:00:00Z', faces: 1 },
+    { photo_id: 'fb:3', post_link: 'https://www.facebook.com/9_1', post_text: `ปัจฉิมนิเทศ ${'ก'.repeat(60)}\nบรรทัดสอง`, taken_at: '2026-12-02T00:00:00Z' },
+    { photo_id: 'fb:4' },
+    { id: 'file:a', faces: 2 },
+  ];
+  assert.deepEqual(rows.map((r) => origin(r).kind), ['album', 'album', 'post', 'fb', 'upload']);
+  assert.ok(origin(rows[2]).label.endsWith('…') && origin(rows[2]).label.length === 48);
+  const groups = groupCounts(rows);
+  assert.deepEqual([groups[0].label, groups[0].photos, groups[0].faces], ['กีฬาสี', 2, 4]);
+  assert.deepEqual(months(rows), [{ key: '2026-12', n: 2 }, { key: '2026-11', n: 1 }, { key: '', n: 2 }]);
+  assert.equal(filterResults(rows, { group: 'album:กีฬาสี', month: '2026-12' }).length, 1);
+  assert.equal(filterResults(rows, { month: '' }).length, 5);
+  assert.deepEqual(filterResults(rows, { group: 'upload' }).map((r) => r.id), ['file:a']);
+});
+
+test('in-app browsers, memories summary and feedback buckets', async () => {
+  const { inAppBrowser, wrapped, feedbackBuckets } = await import('./library.js');
+  assert.equal(inAppBrowser('Mozilla/5.0 (iPhone) Line/14.1.0'), 'LINE');
+  assert.equal(inAppBrowser('Mozilla/5.0 [FBAN/FBIOS;FBAV/450.0]'), 'Facebook');
+  assert.equal(inAppBrowser('Mozilla/5.0 Instagram 300.0'), 'Instagram');
+  assert.equal(inAppBrowser('Mozilla/5.0 (Windows NT 10.0) Chrome/131'), null);
+
+  const w = wrapped([
+    { photo_id: 'fb:1', album: 'กีฬาสี', taken_at: '2026-11-03T00:00:00Z', sure: true },
+    { photo_id: 'fb:2', album: 'กีฬาสี', taken_at: '2026-11-09T00:00:00Z', sure: true },
+    { photo_id: 'fb:3', post_link: 'https://www.facebook.com/9_1', taken_at: '2026-12-02T00:00:00Z', sure: false },
+    { id: 'file:a' },
+  ]);
+  assert.deepEqual([w.total, w.sure, w.activities, w.top.label, w.busiest], [4, 2, 2, 'กีฬาสี', { month: '2026-11', n: 2 }]);
+  assert.deepEqual([w.first.slice(0, 10), w.last.slice(0, 10), w.months.length], ['2026-11-03', '2026-12-02', 2]);
+  assert.equal(wrapped([]).top, null);
+
+  const b = feedbackBuckets([{ distance: 0.5 }, { distance: 0.82 }, { distance: 1.07 }, { distance: 1.4 }]);
+  assert.equal(b.length, 10);
+  assert.deepEqual([b[0].n, b[5].n, b[9].n], [2, 1, 1]);
 });

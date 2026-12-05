@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
-import { score } from './match.js?v=e5a4105a';
+import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces } from './face.js?v=86685642';
 import { pagePhotos, checkToken, explain, pageAlbums, missing } from './fb.js?v=93c445d7';
-import { filterPhotos, searchesByDay, toCsv } from './library.js?v=8b0ad960';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets } from './library.js?v=7ebaa5d2';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 
@@ -37,6 +37,15 @@ function showTab(name) {
 }
 function route() {
   let name = location.hash.replace(/^#\/?/, '');
+  // a sign-in link that failed comes back as #error=…&error_description=…
+  if (/(^|&)error_description=/.test(name)) {
+    const why = new URLSearchParams(name);
+    loginSay(why.get('error_code') === 'otp_expired'
+      ? 'ลิงก์เข้าสู่ระบบหมดอายุหรือถูกใช้ไปแล้ว ขอลิงก์ใหม่ได้เลย'
+      : `เข้าสู่ระบบไม่สำเร็จ: ${why.get('error_description')}`, true);
+    history.replaceState(null, '', '#/admin');
+    name = 'admin';
+  }
   // users used to be a page of its own; old links open its tab in the admin page
   if (name === 'users') {
     name = 'admin';
@@ -52,7 +61,17 @@ function route() {
   };
   if (motionOn() && document.startViewTransition) document.startViewTransition(show);
   else show();
-  if (page === '') loadStats();
+  if (page === '' || page === 'search') loadStats();
+  // one sign-in card, shown on whichever page needs it
+  const slot = document.querySelector(`[data-login-slot="${page}"]`);
+  if (slot) {
+    slot.append($('login'));
+    const search = page === 'search';
+    $('login-title').textContent = search ? 'เข้าสู่ระบบก่อนค้นหารูป' : 'เข้าสู่ระบบสำหรับแอดมิน';
+    $('login-why').textContent = search
+      ? 'ใช้บัญชีของโรงเรียน เพื่อให้แต่ละคนค้นได้เฉพาะรูปของตัวเอง · รูปหน้าของคุณยังอ่านในเครื่อง ไม่ถูกอัปโหลด'
+      : 'สำหรับครูและแอดมินที่ดูแลรูปกิจกรรม';
+  }
 }
 // "how it works" scrolls down the home page; it is not a page of its own
 $('how-link').onclick = (e) => {
@@ -67,7 +86,10 @@ async function loadStats() {
   if (!s) return;
   countTo($('stat-photos'), Number(s.photos));
   countTo($('stat-faces'), Number(s.faces));
-  $('stat-updated').textContent = date(s.updated_at);
+  const latest = s.latest_post ?? s.updated_at;
+  $('stat-updated').textContent = date(latest);
+  $('fresh').hidden = !latest;
+  $('fresh').textContent = `คลังรูปอัปเดตถึงโพสต์วันที่ ${new Date(latest).toLocaleDateString('th-TH', { dateStyle: 'long' })} · ${Number(s.photos).toLocaleString('th-TH')} รูป`;
 }
 
 // --- face reading ---
@@ -86,21 +108,19 @@ async function shrink(source, width, height, max = 1600) {
 }
 
 // --- rendering ---
+// ring around where you are in the photo, a little bigger than the face
+function placeRing(ring, box, pad = 0.25) {
+  Object.assign(ring.style, {
+    left: `${(box[0] - box[2] * pad) * 100}%`, top: `${(box[1] - box[3] * pad) * 100}%`,
+    width: `${box[2] * (1 + 2 * pad) * 100}%`, height: `${box[3] * (1 + 2 * pad) * 100}%`,
+  });
+  return ring;
+}
 function figure(photo, hit) {
   const src = thumbUrl(photo.thumb_path);
   const link = el('a', { href: photo.fb_link ?? src, target: '_blank', rel: 'noopener' },
     el('img', { src, alt: photo.name, loading: 'lazy' }));
-  const box = hit?.box;
-  if (box) {
-    // ring around where you are in the photo
-    const pad = 0.25;
-    const ring = el('span', { className: 'ring' });
-    Object.assign(ring.style, {
-      left: `${(box[0] - box[2] * pad) * 100}%`, top: `${(box[1] - box[3] * pad) * 100}%`,
-      width: `${box[2] * (1 + 2 * pad) * 100}%`, height: `${box[3] * (1 + 2 * pad) * 100}%`,
-    });
-    link.append(ring);
-  }
+  if (hit?.box) link.append(placeRing(el('span', { className: 'ring' }), hit.box));
   const caption = hit ? `ใกล้เคียง ${score(hit.distance)}% · ${photo.name}` : photo.name;
   return el('figure', {}, link, el('figcaption', { textContent: caption }));
 }
@@ -133,28 +153,273 @@ function source(r) {
 
 // rows from find_my_photos: { photo_id, name, fb_link, thumb_path, box, distance, sure }
 // plus { album, album_link, post_link, post_text, taken_at } from photo_sources
+let found = [];
+const KIND = { album: 'อัลบั้ม: ', post: 'โพสต์: ', fb: '', upload: '' };
+const monthName = (key) => (key ? new Date(`${key}-01T00:00:00`).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) : 'ไม่ทราบวันที่');
 function renderResults(rows) {
-  const card = (r) => {
-    const fig = figure(r, r);
-    fig.append(source(r), askRemoval(r.photo_id));
-    return fig;
-  };
-  const albums = new Map();
-  for (const r of rows) if (r.album) albums.set(r.album, (albums.get(r.album) ?? 0) + 1);
-  $('albums').replaceChildren(...[...albums].map(([name, n]) => el('li', { textContent: `${name} · ${n} รูป` })));
+  found = rows;
+  const option = (value, textContent) => el('option', { value, textContent });
+  $('rf-group').replaceChildren(option('', `ทุกที่มา (${rows.length})`),
+    ...groupCounts(rows).map((g) => option(g.key, `${KIND[g.kind]}${g.label} (${g.photos})`)));
+  $('rf-month').replaceChildren(option('', 'ทุกช่วงเวลา'), ...months(rows).map((m) => option(m.key, `${monthName(m.key)} (${m.n})`)));
+  $('result-filter').hidden = rows.length < 2;
+  showResults(true);
+}
+function showResults(first = false) {
+  const rows = filterResults(found, { group: $('rf-group').value, month: $('rf-month').value });
   const sure = rows.filter((r) => r.sure);
   const maybe = rows.filter((r) => !r.sure);
+  const card = (list) => (r, i) => {
+    const fig = figure(r, r);
+    // a plain click opens the viewer; ctrl/middle click still opens Facebook in a new tab
+    fig.querySelector('a').onclick = (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      openViewer(list, i);
+    };
+    fig.append(source(r), askRemoval(r.photo_id));
+    const no = el('button', { className: 'button small', type: 'button', textContent: 'ไม่ใช่รูปเรา' });
+    no.onclick = async () => {
+      no.disabled = true;
+      if (!(await notMe(r))) no.disabled = false;
+    };
+    fig.querySelector('.tools').prepend(no);
+    return fig;
+  };
   $('results').hidden = false;
-  $('sure').replaceChildren(...sure.map(card));
-  if (sure.length) {
+  $('memories-open').hidden = !found.length;
+  $('loose-hint').hidden = searchedAt === 'loose' || found.filter((r) => r.sure).length >= 3;
+  $('sure').replaceChildren(...sure.map(card(sure)));
+  if (first && sure.length) {
     countTo($('sure-title'), sure.length, (n) => `พบ ${n} รูป`);
     burst();
-  }
-  else $('sure-title').textContent = 'ยังไม่พบรูปที่ตรงชัดเจน';
+  } else $('sure-title').textContent = sure.length ? `พบ ${sure.length} รูป` : found.some((r) => r.sure) ? 'ไม่มีรูปที่ใช่แน่ในตัวกรองนี้' : 'ยังไม่พบรูปที่ตรงชัดเจน';
   $('maybe-box').hidden = !maybe.length;
   $('maybe-title').textContent = `อาจจะใช่ (${maybe.length})`;
-  $('maybe').replaceChildren(...maybe.map(card));
+  $('maybe').replaceChildren(...maybe.map(card(maybe)));
+  $('rf-count').textContent = rows.length === found.length ? '' : `แสดง ${rows.length} จาก ${found.length} รูป`;
 }
+$('rf-group').onchange = $('rf-month').onchange = () => showResults();
+
+// --- who is searching ---
+let canSearch = false;
+async function refreshSearcher(session) {
+  if (session === undefined) ({ data: { session } } = await sb.auth.getSession());
+  const email = session?.user.email?.toLowerCase() ?? '';
+  canSearch = !!session && (await sb.rpc('can_search')).data === true;
+  $('finder-body').hidden = !canSearch;
+  $('no-access').hidden = !session || canSearch;
+  $('na-email').textContent = email;
+  $('me-email').textContent = email;
+  $('me-avatar').textContent = email.slice(0, 1).toUpperCase();
+  if (!canSearch) {
+    pending = null;
+    clearSearch();
+  }
+}
+$('me-logout').onclick = $('na-logout').onclick = () => $('logout').onclick();
+
+// Google refuses sign-in inside LINE, Facebook and Instagram; offer the way out
+const inApp = inAppBrowser(navigator.userAgent);
+if (inApp) {
+  $('inapp').hidden = false;
+  $('inapp-name').textContent = inApp;
+  const url = new URL(location.href);
+  if (inApp === 'LINE') {
+    url.searchParams.set('openExternalBrowser', '1');
+    $('inapp-open').href = url.href;
+  } else if (/Android/i.test(navigator.userAgent)) {
+    $('inapp-open').href = `intent://${url.host}${url.pathname}${url.search}${url.hash}#Intent;scheme=https;package=com.android.chrome;end`;
+  } else $('inapp-open').hidden = true;
+}
+$('inapp-copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $('inapp-copy').textContent = 'คัดลอกแล้ว ไปวางใน Safari หรือ Chrome';
+  } catch {
+    prompt('คัดลอกลิงก์นี้ไปเปิดในเบราว์เซอร์', location.href);
+  }
+};
+
+// "this is not me": it leaves your results and helps tune the thresholds; no face is sent
+async function notMe(r) {
+  const { error } = await sb.rpc('not_me', { p: r.photo_id, d: r.distance, s: r.sure, strictness: searchedAt });
+  if (error) {
+    status('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');
+    return false;
+  }
+  found = found.filter((x) => x.photo_id !== r.photo_id);
+  showResults();
+  status('ขอบคุณ เอารูปนี้ออกจากผลของคุณแล้ว ระบบจะใช้คำตอบนี้ปรับให้แม่นขึ้น');
+  return true;
+}
+
+// --- memories: a summary of your results, drawn as an image you can keep ---
+const thaiMonth = (key, style = 'short') => new Date(`${key}-01T00:00:00`).toLocaleDateString('th-TH', { month: style, year: 'numeric' });
+const thaiDay = (t) => new Date(t).toLocaleDateString('th-TH', { dateStyle: 'medium' });
+let memory = null;
+function openMemories() {
+  memory = wrapped(found);
+  const w = memory;
+  const facts = [
+    ['รูปที่ใช่แน่', w.sure],
+    ['กิจกรรมที่มีเรา', w.activities],
+    ['เดือนที่มีรูปมากสุด', w.busiest ? `${thaiMonth(w.busiest.month, 'long')} · ${w.busiest.n} รูป` : '–'],
+    ['กิจกรรมที่เจอบ่อยสุด', w.top ? `${w.top.label} · ${w.top.photos} รูป` : '–'],
+  ];
+  $('mem-grid').replaceChildren(...facts.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: typeof v === 'number' ? v.toLocaleString('th-TH') : v }))));
+  const most = Math.max(1, ...w.months.map((m) => m.n));
+  $('mem-timeline').replaceChildren(...w.months.slice(-12).map((m, i) => {
+    const bar = el('span', { className: 'mem-bar', title: `${thaiMonth(m.month)} · ${m.n} รูป` });
+    bar.style.setProperty('--h', `${Math.max(8, (m.n / most) * 100)}%`);
+    bar.style.setProperty('--i', i);
+    return el('div', { className: 'mem-col' }, bar, el('small', { textContent: thaiMonth(m.month).replace(/\s?\d{4}$/, '') }));
+  }));
+  $('mem-timeline').hidden = !w.months.length;
+  $('mem-foot').textContent = w.first ? `ตั้งแต่ ${thaiDay(w.first)} ถึง ${thaiDay(w.last)}` : 'ยังไม่ทราบวันที่ของรูป';
+  $('memories').showModal();
+  if (motionOn()) countTo($('mem-total'), w.total, (n) => n.toLocaleString('th-TH'));
+  else $('mem-total').textContent = w.total.toLocaleString('th-TH');
+}
+$('memories-open').onclick = openMemories;
+$('memories-close').onclick = () => $('memories').close();
+$('memories').onclick = (e) => {
+  if (e.target === $('memories')) $('memories').close();
+};
+// a 1080 × 1350 card in the site's black and yellow, made on this device
+$('memories-save').onclick = async () => {
+  const w = memory;
+  if (!w) return;
+  await document.fonts.ready;
+  const c = el('canvas', { width: 1080, height: 1350 });
+  const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 1080, 1350);
+  sky.addColorStop(0, '#15131c');
+  sky.addColorStop(1, '#2a2410');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 1080, 1350);
+  for (let i = 0; i < 140; i++) {
+    g.fillStyle = `rgba(255, 244, 200, ${0.15 + ((i * 37) % 60) / 100})`;
+    g.beginPath();
+    g.arc((i * 241) % 1080, (i * 137) % 1350, (i % 3) + 0.6, 0, Math.PI * 2);
+    g.fill();
+  }
+  const font = (size, weight = 700) => `${weight} ${size}px Seed, system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.fillStyle = '#f7c600';
+  g.font = font(34, 400);
+  g.fillText('FindMyPic · ความทรงจำของฉัน', 540, 150);
+  g.fillStyle = '#ffffff';
+  g.font = font(260);
+  g.fillText(w.total.toLocaleString('th-TH'), 540, 440);
+  g.font = font(48, 400);
+  g.fillText('รูปกิจกรรมที่มีฉัน', 540, 520);
+  const rows = [
+    ['ใช่แน่', `${w.sure.toLocaleString('th-TH')} รูป`],
+    ['กิจกรรม', `${w.activities.toLocaleString('th-TH')} กิจกรรม`],
+    ['เดือนที่มีรูปมากสุด', w.busiest ? thaiMonth(w.busiest.month, 'long') : '–'],
+    ['เจอบ่อยสุด', w.top ? w.top.label : '–'],
+  ];
+  g.textAlign = 'left';
+  rows.forEach(([k, v], i) => {
+    const y = 660 + i * 120;
+    g.fillStyle = 'rgba(255,255,255,0.08)';
+    g.beginPath();
+    g.roundRect(120, y - 70, 840, 100, 24);
+    g.fill();
+    g.fillStyle = '#c9c9ce';
+    g.font = font(32, 400);
+    g.fillText(k, 160, y - 10);
+    g.fillStyle = '#ffffff';
+    g.font = font(38);
+    g.textAlign = 'right';
+    g.fillText(v.length > 26 ? `${v.slice(0, 25)}…` : v, 920, y - 8);
+    g.textAlign = 'left';
+  });
+  g.textAlign = 'center';
+  g.fillStyle = '#f7c600';
+  g.font = font(30, 400);
+  g.fillText(w.first ? `${thaiDay(w.first)} – ${thaiDay(w.last)}` : SCHOOL_NAME, 540, 1200);
+  g.fillStyle = '#8f8d96';
+  g.font = font(26, 400);
+  g.fillText(SCHOOL_NAME, 540, 1260);
+  c.toBlob((blob) => {
+    const a = el('a', { href: URL.createObjectURL(blob), download: 'findmypic-memories.png' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
+};
+
+// --- full-screen viewer for search results ---
+let viewing = [];
+let at = 0;
+function openViewer(list, i) {
+  viewing = list;
+  showPhoto(i);
+  if (!$('viewer').open) $('viewer').showModal();
+}
+function showPhoto(i) {
+  at = Math.max(0, Math.min(viewing.length - 1, i));
+  const r = viewing[at];
+  $('viewer-img').src = thumbUrl(r.thumb_path);
+  $('viewer-img').alt = r.name;
+  if (r.box) placeRing($('viewer-box'), r.box);
+  $('viewer-box').hidden = !r.box || $('viewer-ring').getAttribute('aria-pressed') !== 'true';
+  $('viewer-count').textContent = `รูป ${at + 1} จาก ${viewing.length}`;
+  $('viewer-prev').disabled = at === 0;
+  $('viewer-next').disabled = at === viewing.length - 1;
+  $('viewer-info').replaceChildren(
+    el('p', { className: 'viewer-score', textContent: r.distance == null ? r.name : `ใกล้เคียง ${score(r.distance)}% · ${r.sure ? 'ใช่แน่' : 'อาจจะใช่'}` }),
+    source(r));
+}
+$('viewer-notme').onclick = async () => {
+  const r = viewing[at];
+  $('viewer-notme').disabled = true;
+  const ok = await notMe(r);
+  $('viewer-notme').disabled = false;
+  if (!ok) return;
+  viewing = viewing.filter((x) => x !== r);
+  if (viewing.length) showPhoto(at);
+  else $('viewer').close();
+};
+$('viewer-prev').onclick = () => showPhoto(at - 1);
+$('viewer-next').onclick = () => showPhoto(at + 1);
+$('viewer-close').onclick = () => $('viewer').close();
+$('viewer-ring').onclick = () => {
+  const on = $('viewer-ring').getAttribute('aria-pressed') !== 'true';
+  $('viewer-ring').setAttribute('aria-pressed', on);
+  $('viewer-box').hidden = !on || !viewing[at]?.box;
+};
+// a click on the dark backdrop closes it
+$('viewer').onclick = (e) => {
+  if (e.target === $('viewer') || e.target === $('viewer-stage')) $('viewer').close();
+};
+$('viewer').onkeydown = (e) => {
+  if (e.key === 'ArrowLeft') showPhoto(at - 1);
+  if (e.key === 'ArrowRight') showPhoto(at + 1);
+};
+let swipeX = null;
+$('viewer-stage').onpointerdown = (e) => (swipeX = e.clientX);
+$('viewer-stage').onpointerup = (e) => {
+  const dx = swipeX === null ? 0 : e.clientX - swipeX;
+  swipeX = null;
+  if (Math.abs(dx) > 50) showPhoto(at + (dx < 0 ? 1 : -1));
+};
+// the image lives on another origin, so a plain <a download> would only open it
+$('viewer-download').onclick = async () => {
+  const r = viewing[at];
+  const button = $('viewer-download');
+  button.disabled = true;
+  try {
+    const blob = await (await fetch(thumbUrl(r.thumb_path))).blob();
+    const a = el('a', { href: URL.createObjectURL(blob), download: `findmypic-${r.name}.jpg`.replace(/[\\/:*?"<>|\s]+/g, '-') });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch {
+    open(thumbUrl(r.thumb_path), '_blank', 'noopener');
+  }
+  button.disabled = false;
+};
 
 // --- admin: sign in ---
 let ready = false;
@@ -162,32 +427,80 @@ let isStaff = false;
 let me = '';
 let library = [];
 
-$('login').onsubmit = async (e) => {
-  e.preventDefault();
-  $('login-status').textContent = 'กำลังส่ง…';
+// the page to come back to after signing in
+const here = () => (location.hash.includes('search') ? 'search' : 'admin');
+function loginSay(text, bad = false) {
+  $('login-status').textContent = text;
+  $('login-status').classList.toggle('bad', bad);
+}
+let resendTimer;
+function waitToResend(seconds = 60) {
+  clearInterval(resendTimer);
+  const tick = () => {
+    $('resend').disabled = seconds > 0;
+    $('resend').textContent = seconds > 0 ? `ส่งอีกครั้ง (${seconds})` : 'ส่งอีกครั้ง';
+    if (seconds-- <= 0) clearInterval(resendTimer);
+  };
+  tick();
+  resendTimer = setInterval(tick, 1000);
+}
+async function sendLink() {
+  const email = $('email').value.trim();
+  if (!$('email').checkValidity() || !email) return loginSay('ใส่อีเมลให้ถูกต้องก่อน', true);
+  $('send-link').disabled = $('resend').disabled = true;
+  loginSay('กำลังส่งลิงก์…');
   // the link may open in a new tab, so remember where to land in storage, not in this page
-  localStorage.setItem('findmypic-after-login', 'admin');
-  const { error } = await sb.auth.signInWithOtp({
-    email: $('email').value.trim(),
-    options: { emailRedirectTo: location.origin + location.pathname },
-  });
-  $('login-status').textContent = error ? error.message.includes('rate limit') ? 'ขอลิงก์ถี่เกินไป รอประมาณหนึ่งชั่วโมง หรือเข้าด้วย Google' : `ส่งไม่สำเร็จ: ${error.message}` : 'ส่งลิงก์ไปที่อีเมลแล้ว เปิดลิงก์บนเครื่องนี้';
+  localStorage.setItem('findmypic-after-login', here());
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  $('send-link').disabled = false;
+  if (error) {
+    $('resend').disabled = false;
+    return loginSay(/rate limit|security purposes/i.test(error.message)
+      ? 'ขอลิงก์ถี่เกินไป รอสักครู่แล้วลองใหม่ หรือเข้าด้วย Google'
+      : `ส่งไม่สำเร็จ: ${error.message}`, true);
+  }
+  $('sent-to').textContent = email;
+  $('login-ask').hidden = true;
+  $('login-sent').hidden = false;
+  loginSay('');
+  waitToResend();
+}
+$('login').onsubmit = (e) => {
+  e.preventDefault();
+  sendLink();
+};
+$('resend').onclick = sendLink;
+$('change-email').onclick = () => {
+  clearInterval(resendTimer);
+  $('login-sent').hidden = true;
+  $('login-ask').hidden = false;
+  loginSay('');
+  $('email').focus();
 };
 // asked first: without the provider switched on, Google sign-in lands on a bare error page
 $('google').onclick = async () => {
-  $('login-status').textContent = 'กำลังไปที่ Google…';
+  $('google').disabled = true;
+  loginSay('กำลังไปที่ Google…');
   try {
     const settings = await (await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } })).json();
     if (!settings.external?.google) {
-      $('login-status').textContent = 'ยังไม่ได้เปิดการเข้าสู่ระบบด้วย Google ในระบบ ใช้ลิงก์ทางอีเมลไปก่อน';
+      loginSay('ยังไม่ได้เปิดการเข้าสู่ระบบด้วย Google ใช้ลิงก์ทางอีเมลไปก่อน', true);
+    } else {
+      localStorage.setItem('findmypic-after-login', here());
+      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+      if (error) throw error;
       return;
     }
-    localStorage.setItem('findmypic-after-login', 'admin');
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
-    if (error) throw error;
   } catch (error) {
-    $('login-status').textContent = `เข้าสู่ระบบด้วย Google ไม่สำเร็จ: ${error.message}`;
+    loginSay(`เข้าสู่ระบบด้วย Google ไม่สำเร็จ: ${error.message}`, true);
   }
+  $('google').disabled = false;
+};
+$('recheck').onclick = async () => {
+  $('recheck').disabled = true;
+  const { data } = await sb.auth.getSession();
+  await refreshAdmin(data.session).catch((error) => ($('role').textContent = error.message));
+  $('recheck').disabled = false;
 };
 $('logout').onclick = () => {
   disconnect();
@@ -201,24 +514,37 @@ async function refreshAdmin(session) {
   $('login').hidden = !!session;
   $('signed').hidden = !session;
   document.querySelectorAll('[data-staff]').forEach((n) => (n.hidden = !isStaff));
-  $('who').textContent = !session ? ''
-    : isStaff ? `เข้าสู่ระบบเป็นแอดมิน: ${me}`
-    : `${me} ยังไม่ใช่แอดมิน ให้แอดมินคนอื่นเพิ่มอีเมลนี้ในแท็บผู้ใช้`;
+  $('who').textContent = me;
+  $('avatar').textContent = me.slice(0, 1).toUpperCase();
+  $('role').textContent = !session ? '' : isStaff ? 'แอดมิน' : 'ยังไม่ได้เป็นแอดมิน';
+  $('ns-email').textContent = me;
+  $('not-staff').hidden = !session || isStaff;
+  if (session) {
+    clearInterval(resendTimer);
+    $('login-sent').hidden = true;
+    $('login-ask').hidden = false;
+    $('google').disabled = false;
+    loginSay('');
+  }
   busy(false);
   if (!isStaff) {
     library = [];
-    for (const id of ['library', 'requests', 'closed', 'people', 'kpis', 'days']) $(id).replaceChildren();
+    for (const id of ['library', 'requests', 'closed', 'people', 'kpis', 'days', 'kinds', 'top-groups', 'access-list', 'feedback-bars']) $(id).replaceChildren();
     return;
   }
   await loadAdmin();
 }
 sb.auth.onAuthStateChange((event, session) => {
-  if (event === 'SIGNED_IN' && localStorage.getItem('findmypic-after-login')) {
+  const to = localStorage.getItem('findmypic-after-login');
+  if (event === 'SIGNED_IN' && to) {
     localStorage.removeItem('findmypic-after-login');
-    location.hash = '#/admin';
+    location.hash = `#/${to === 'search' ? 'search' : 'admin'}`;
   }
   // run outside the auth callback: supabase-js warns against awaiting its calls inside it
-  setTimeout(() => refreshAdmin(session).catch((error) => ($('who').textContent = error.message)));
+  setTimeout(() => {
+    refreshAdmin(session).catch((error) => ($('role').textContent = error.message));
+    refreshSearcher(session).catch(console.error);
+  });
 });
 
 // --- admin: library ---
@@ -245,10 +571,11 @@ async function readAll(query) {
 }
 
 async function loadAdmin() {
-  await Promise.all([loadLibrary(), loadRequests(), loadPeople()]);
+  await Promise.all([loadLibrary(), loadRequests(), loadPeople(), loadAccess()]);
   await loadOverview();
   $('loaded-at').textContent = `ข้อมูลเมื่อ ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
 }
+$('search-days').onchange = () => loadOverview().catch((error) => ($('loaded-at').textContent = error.message));
 $('reload').onclick = () => loadAdmin().catch((error) => ($('loaded-at').textContent = error.message));
 
 for (const tab of $('tabs').children) tab.onclick = () => showTab(tab.dataset.tab);
@@ -256,7 +583,8 @@ for (const tab of $('tabs').children) tab.onclick = () => showTab(tab.dataset.ta
 // --- admin: overview ---
 let waitingRequests = 0;
 async function loadOverview() {
-  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const span = Number($('search-days').value);
+  const since = new Date(Date.now() - span * 864e5).toISOString();
   const searches = await readAll(() => sb.from('search_log').select('at, hits').gte('at', since).order('at'));
   const shown = library.filter((p) => !p.hidden);
   const newest = shown.reduce((max, p) => (p.indexed_at > max ? p.indexed_at : max), '');
@@ -269,18 +597,50 @@ async function loadOverview() {
     ['เพิ่มรูปล่าสุด', date(newest)],
   ].map(([label, value]) => el('div', {}, el('dt', { textContent: label }), el('dd', { textContent: value.toLocaleString('th-TH') }))));
 
-  const days = searchesByDay(searches);
+  // where the searchable photos came from, and the biggest albums and posts
+  const groups = groupCounts(shown);
+  const kinds = [['album', 'อัลบั้ม'], ['post', 'โพสต์ (ไม่อยู่ในอัลบั้ม)'], ['fb', 'รูปจากเพจ ไม่ทราบโพสต์'], ['upload', 'อัปโหลดเอง']]
+    .map(([kind, label]) => [label, shown.filter((p) => origin(p).kind === kind).length]);
+  const biggest = Math.max(1, ...kinds.map(([, n]) => n));
+  $('kinds').replaceChildren(...kinds.map(([label, n]) => {
+    const bar = el('span', { className: 'bar' });
+    bar.style.width = `${(n / biggest) * 100}%`;
+    return el('li', {}, el('span', { textContent: label }), el('span', { className: 'track' }, bar), el('b', { textContent: n.toLocaleString('th-TH') }));
+  }));
+  const top = groups.filter((g) => g.kind === 'album' || g.kind === 'post').slice(0, 8);
+  $('top-groups').replaceChildren(...(top.length ? top.map((g) => el('li', {},
+    g.link ? el('a', { href: g.link, target: '_blank', rel: 'noopener', textContent: `${KIND[g.kind]}${g.label}` }) : el('span', { textContent: `${KIND[g.kind]}${g.label}` }),
+    el('small', { textContent: `${g.photos.toLocaleString('th-TH')} รูป · ${g.faces.toLocaleString('th-TH')} ใบหน้า` })))
+    : [el('li', { className: 'note', textContent: 'ยังไม่มีรูปจากอัลบั้มหรือโพสต์' })]));
+
+  // where people said "not me": strangers slipping in close to 1.05 mean the bar for "sure" is too loose
+  const { data: answers } = await sb.from('match_feedback').select('distance, sure').limit(5000);
+  const said = answers ?? [];
+  const wrongSure = said.filter((r) => r.sure).length;
+  $('feedback-note').textContent = !said.length ? 'ยังไม่มีใครกด "ไม่ใช่รูปเรา"'
+    : `กดไปแล้ว ${said.length.toLocaleString('th-TH')} ครั้ง · เป็นรูปที่ระบบบอกว่า "ใช่แน่" ${wrongSure.toLocaleString('th-TH')} ครั้ง${
+      wrongSure / said.length > 0.3 ? ' · มากเกินไป ควรลดเกณฑ์ "ใช่แน่" ลง' : ''}`;
+  const buckets = feedbackBuckets(said);
+  const peak = Math.max(1, ...buckets.map((b) => b.n));
+  $('feedback-bars').hidden = !said.length;
+  $('feedback-bars').replaceChildren(...buckets.map((b) => {
+    const bar = el('span', { className: 'bar' });
+    bar.style.width = `${(b.n / peak) * 100}%`;
+    return el('li', {}, el('span', { textContent: `ระยะ ${b.lo.toFixed(2)}` }), el('span', { className: 'track' }, bar), el('b', { textContent: b.n }));
+  }));
+
+  const days = searchesByDay(searches, new Date(), span);
   const total = days.reduce((sum, d) => sum + d.total, 0);
   const found = days.reduce((sum, d) => sum + d.found, 0);
   const most = Math.max(1, ...days.map((d) => d.total));
   $('search-note').textContent = total
     ? `ค้นหา ${total} ครั้ง เจอรูป ${found} ครั้ง (${Math.round((found / total) * 100)}%) ระบบเก็บเฉพาะจำนวน ไม่เก็บใบหน้า`
-    : 'ยังไม่มีการค้นหาใน 7 วันนี้';
+    : `ยังไม่มีการค้นหาใน ${span} วันนี้`;
   $('days').replaceChildren(...days.map((d) => {
     const bar = el('span', { className: 'bar' });
     bar.style.width = `${(d.total / most) * 100}%`;
     return el('li', {},
-      el('span', { textContent: d.date.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric' }) }),
+      el('span', { textContent: d.date.toLocaleDateString('th-TH', span > 7 ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric' }) }),
       el('span', { className: 'track' }, bar),
       el('b', { textContent: d.total }));
   }));
@@ -659,6 +1019,33 @@ async function loadPeople() {
   $('people').replaceChildren(...[...waiting, ...users].map(row));
 }
 
+// who may search: domains and single emails; an empty list lets every signed-in account search
+async function loadAccess() {
+  const rows = must(await sb.from('search_access').select('value, added_at').order('value'));
+  $('access-list').replaceChildren(...(rows.length ? rows.map((r) => {
+    const drop = el('button', { type: 'button', className: 'chip-x', textContent: '×', ariaLabel: `เอา ${r.value} ออก` });
+    drop.onclick = async () => {
+      if (!confirm(`เอา ${r.value} ออกจากรายชื่อที่ค้นได้?`)) return;
+      must(await sb.from('search_access').delete().eq('value', r.value));
+      await loadAccess();
+    };
+    return el('li', { className: 'chip' }, el('span', { textContent: r.value }), drop);
+  }) : [el('li', { className: 'note', textContent: 'ยังไม่ได้จำกัด ตอนนี้ทุกบัญชีที่เข้าสู่ระบบค้นได้' })]));
+}
+$('access-form').onsubmit = async (e) => {
+  e.preventDefault();
+  let value = $('access-value').value.trim().toLowerCase();
+  // "school.ac.th" means the whole domain
+  if (!value.includes('@')) value = `@${value}`;
+  const { error } = await sb.from('search_access').insert({ value });
+  $('access-status').textContent = !error ? `เพิ่ม ${value} แล้ว`
+    : error.code === '23505' ? `${value} อยู่ในรายชื่อแล้ว`
+    : error.code === '23514' ? 'รูปแบบไม่ถูก ใช้ @โดเมน หรืออีเมลเต็ม'
+    : `เพิ่มไม่สำเร็จ: ${error.message}`;
+  if (!error) $('access-value').value = '';
+  await loadAccess();
+};
+
 $('add-admin').onsubmit = async (e) => {
   e.preventDefault();
   const email = $('admin-email').value.trim().toLowerCase();
@@ -670,18 +1057,29 @@ $('add-admin').onsubmit = async (e) => {
   await loadPeople();
 };
 
-// --- student: one photo of yourself, read on this device, never uploaded or stored ---
-// a photo can always be chosen; its face is read only once consent is ticked
+// --- student: up to 5 photos of yourself, read on this device, never uploaded or stored ---
+// photos can always be chosen; their faces are read only once consent is ticked
+const MAX_SELFIES = 5;
 let scanning = false;
 let pending = null;
+let lastQuery = null; // the combined 512 numbers, kept only on this page to search again at another strictness
+let searchedAt = 'normal';
+const strictness = () => document.querySelector('[name="strictness"]:checked')?.value ?? 'normal';
 function refreshButton() {
   $('selfie').disabled = scanning;
 }
+function clearShots() {
+  for (const img of $('shots').querySelectorAll('img')) URL.revokeObjectURL(img.src);
+  $('shots').replaceChildren();
+  $('shots').hidden = true;
+}
 function clearSearch() {
   $('results').hidden = true;
+  lastQuery = null;
   if ($('shot').src) URL.revokeObjectURL($('shot').src);
   $('shot').removeAttribute('src');
   $('shot').hidden = true;
+  clearShots();
 }
 // consent is given afresh each visit, never carried over by the browser restoring the form
 $('consent').checked = false;
@@ -691,12 +1089,17 @@ $('consent').onchange = () => {
   clearSearch();
   status('เลือกรูปหน้าของคุณ แล้วติ๊กยินยอมเพื่อค้นหา');
 };
-function pick(file) {
+function pick(files) {
   if (scanning) return;
   clearSearch();
-  pending = file;
-  $('shot').src = URL.createObjectURL(file);
+  pending = files.slice(0, MAX_SELFIES);
+  $('shot').src = URL.createObjectURL(pending[0]);
   $('shot').hidden = false;
+  if (pending.length > 1) {
+    $('shots').replaceChildren(...pending.map((f, i) => el('li', {}, el('img', { src: URL.createObjectURL(f), alt: `รูปที่ ${i + 1}` }))));
+    $('shots').hidden = false;
+  }
+  if (files.length > MAX_SELFIES) status(`ใช้ ${MAX_SELFIES} รูปแรก`);
   tryStart();
 }
 function tryStart() {
@@ -711,16 +1114,24 @@ function tryStart() {
     if ($('reload-models').hidden) status('กำลังโหลดตัวอ่านใบหน้า จะค้นให้เองเมื่อพร้อม');
     return;
   }
-  const file = pending;
+  const files = pending;
   pending = null;
-  useFile(file);
+  useFiles(files);
 }
 
 // only these 512 numbers leave the device, never the image
 async function search(descriptor, done) {
   status('กำลังค้นในคลังรูป…');
-  const { data, error } = await sb.rpc('find_my_photos_512', { q: JSON.stringify(descriptor) });
-  if (error) return status(error.message.includes('too many') ? 'ค้นบ่อยเกินไป รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+  searchedAt = strictness();
+  const { data, error } = await sb.rpc('find_my_photos_512', { q: JSON.stringify(descriptor), strictness: searchedAt });
+  if (error) {
+    if (error.code === '42501') {
+      await refreshSearcher();
+      return status('ต้องเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์ก่อนค้นหา');
+    }
+    return status(error.message.includes('too many') ? 'ค้นบ่อยเกินไป รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+  }
+  lastQuery = descriptor;
   // without the sources the photos still show
   const { data: from } = data.length ? await sb.rpc('photo_sources', { ids: data.map((r) => r.photo_id) }) : { data: [] };
   const byId = new Map((from ?? []).map((s) => [s.photo_id, s]));
@@ -728,32 +1139,54 @@ async function search(descriptor, done) {
   $('results').scrollIntoView();
   status(done);
 }
+// a new strictness searches again with the same numbers; the photos are not read twice
+for (const radio of document.querySelectorAll('[name="strictness"]')) {
+  radio.onchange = () => {
+    if (lastQuery && !scanning) search(lastQuery, 'ค้นใหม่ด้วยความเข้มงวดนี้แล้ว');
+  };
+}
+$('loose-try').onclick = () => {
+  document.querySelector('[name="strictness"][value="loose"]').checked = true;
+  if (lastQuery) search(lastQuery, 'ค้นแบบกว้างแล้ว');
+};
 
 $('selfie').onchange = (e) => {
-  const file = e.target.files[0];
+  const files = [...e.target.files];
   e.target.value = '';
-  if (file) pick(file);
+  if (files.length) pick(files);
 };
-async function useFile(file) {
-  clearSearch();
+// the biggest face in each photo, most likely its owner
+const biggest = (faces) => faces.reduce((a, b) => (b.box[2] * b.box[3] > a.box[2] * a.box[3] ? b : a));
+async function useFiles(files) {
   scanning = true;
   refreshButton();
   $('drop').classList.add('busy');
-  status('กำลังอ่านใบหน้าจากรูป…');
-  $('shot').src = URL.createObjectURL(file);
-  $('shot').hidden = false;
+  const read = [];
+  const notes = [];
   try {
-    const bitmap = await createImageBitmap(file);
-    const faces = await readFaces(await shrink(bitmap, bitmap.width, bitmap.height, 1200), false);
-    // consent withdrawn while reading: stop here, search nothing
-    if ($('shot').hidden) return;
-    if (!faces.length) return status('ไม่พบใบหน้าในรูปนี้ ลองรูปที่เห็นหน้าชัดและตรงกว่านี้');
-    // several people: use the biggest face, most likely the owner of a selfie
-    const face = faces.reduce((a, b) => (b.box[2] * b.box[3] > a.box[2] * a.box[3] ? b : a));
-    await search(face.d, faces.length > 1 ? `ค้นเสร็จแล้ว (รูปนี้มี ${faces.length} คน ใช้หน้าที่ใหญ่ที่สุด)` : 'ค้นเสร็จแล้ว');
-  } catch (error) {
-    console.error(error);
-    status('เปิดรูปนี้ไม่ได้ ลองไฟล์ JPG หรือ PNG');
+    for (const [i, file] of files.entries()) {
+      status(files.length > 1 ? `กำลังอ่านใบหน้า รูปที่ ${i + 1}/${files.length}…` : 'กำลังอ่านใบหน้าจากรูป…');
+      try {
+        const bitmap = await createImageBitmap(file);
+        const faces = await readFaces(await shrink(bitmap, bitmap.width, bitmap.height, 1200), false);
+        if (faces.length) read.push({ i, d: biggest(faces).d, many: faces.length > 1 });
+        else notes.push(`รูปที่ ${i + 1} ไม่พบใบหน้า`);
+      } catch {
+        notes.push(`รูปที่ ${i + 1} เปิดไม่ได้`);
+      }
+      $('shots').children[i]?.classList.toggle('bad', !read.some((r) => r.i === i));
+      // consent withdrawn while reading: stop here, search nothing
+      if ($('shot').hidden) return;
+    }
+    if (!read.length) return status(files.length > 1 ? 'ไม่พบใบหน้าในรูปที่เลือก ลองรูปที่เห็นหน้าชัดและตรงกว่านี้' : 'ไม่พบใบหน้าในรูปนี้ ลองรูปที่เห็นหน้าชัดและตรงกว่านี้');
+    const { query, skipped } = combineSelfies(read.map((r) => r.d));
+    for (const k of skipped) {
+      notes.push(`รูปที่ ${read[k].i + 1} ดูไม่ใช่คนเดียวกับรูปแรก จึงไม่ใช้`);
+      $('shots').children[read[k].i]?.classList.add('bad');
+    }
+    if (read.some((r) => r.many)) notes.push('รูปที่มีหลายคนใช้หน้าที่ใหญ่ที่สุด');
+    const used = read.length - skipped.length;
+    await search(query, [`ค้นเสร็จแล้ว${used > 1 ? ` ใช้ ${used} รูป` : ''}`, ...notes].join(' · '));
   } finally {
     scanning = false;
     $('drop').classList.remove('busy');
@@ -761,7 +1194,7 @@ async function useFile(file) {
   }
 }
 
-// the photo box also takes a dropped file
+// the photo box also takes dropped files
 $('drop').ondragover = (e) => {
   e.preventDefault();
   $('drop').classList.add('over');
@@ -770,9 +1203,9 @@ $('drop').ondragleave = () => $('drop').classList.remove('over');
 $('drop').ondrop = (e) => {
   e.preventDefault();
   $('drop').classList.remove('over');
-  const file = [...e.dataTransfer.files].find((f) => f.type.startsWith('image/'));
-  if (!file) return status('วางได้เฉพาะไฟล์รูป');
-  pick(file);
+  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return status('วางได้เฉพาะไฟล์รูป');
+  if (!$('selfie').disabled) pick(files);
 };
 
 $('reload-models').onclick = $('reload-reader').onclick = () => location.reload();

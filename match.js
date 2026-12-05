@@ -19,3 +19,15 @@ export function addUnique(faces, face) {
   if (!faces.some((f) => overlap(f.box, face.box) > 0.3)) faces.push(face);
   return faces;
 }
+
+const distance = (a, b) => Math.sqrt(a.reduce((sum, v, i) => sum + (v - b[i]) ** 2, 0));
+
+// several selfies of one person become one query: the mean of the faces that look like the first,
+// back to unit length. A face further than `apart` from the first is someone else and is left out.
+export function combineSelfies(faces, apart = 1.1) {
+  const [first] = faces;
+  const kept = faces.map((f, i) => (i === 0 || distance(f, first) <= apart ? f : null));
+  const mean = average(kept.filter(Boolean));
+  const length = Math.hypot(...mean) || 1;
+  return { query: mean.map((v) => v / length), skipped: kept.flatMap((f, i) => (f ? [] : [i])) };
+}

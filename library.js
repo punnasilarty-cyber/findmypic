@@ -45,3 +45,82 @@ export const toCsv = (list) => `﻿${[
   ['ชื่อรูป', 'จำนวนใบหน้า', 'สถานะ', 'เพิ่มเมื่อ', 'ลิงก์ Facebook'],
   ...list.map((p) => [p.name, p.faces, p.hidden ? 'ซ่อน' : 'แสดง', p.indexed_at, p.fb_link]),
 ].map((row) => row.map(cell).join(',')).join('\r\n')}`;
+
+// --- grouping photos by where they came from (search results and admin stats) ---
+
+const short = (text, max = 48) => {
+  const line = text.trim().split('\n')[0];
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+};
+
+// an album, a Page post, a Page photo whose post is unknown, or one the school uploaded
+export function origin(p) {
+  const id = p.id ?? p.photo_id ?? '';
+  if (p.album) return { kind: 'album', key: `album:${p.album}`, label: p.album, link: p.album_link ?? null };
+  if (p.post_link) return { kind: 'post', key: `post:${p.post_link}`, label: p.post_text ? short(p.post_text) : 'โพสต์ของเพจ', link: p.post_link };
+  if (id.startsWith('fb:')) return { kind: 'fb', key: 'fb', label: 'รูปจากเพจ (ไม่ทราบโพสต์)', link: null };
+  return { kind: 'upload', key: 'upload', label: 'รูปที่โรงเรียนอัปโหลด', link: null };
+}
+
+// groups with how many photos and faces each, biggest first
+export function groupCounts(rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    const o = origin(r);
+    const g = groups.get(o.key) ?? { ...o, photos: 0, faces: 0 };
+    g.photos++;
+    g.faces += typeof r.faces === 'number' ? r.faces : 0;
+    groups.set(o.key, g);
+  }
+  return [...groups.values()].sort((a, b) => b.photos - a.photos || a.label.localeCompare(b.label, 'th'));
+}
+
+// '2026-12' from a date, '' when the date is not known
+export const monthOf = (r) => r.taken_at?.slice(0, 7) ?? '';
+
+// months present in the rows, newest first, the unknown month last
+export function months(rows) {
+  const count = new Map();
+  for (const r of rows) count.set(monthOf(r), (count.get(monthOf(r)) ?? 0) + 1);
+  return [...count].map(([key, n]) => ({ key, n })).sort((a, b) => (!a.key) - (!b.key) || b.key.localeCompare(a.key));
+}
+
+export const filterResults = (rows, { group = '', month = '' } = {}) =>
+  rows.filter((r) => (!group || origin(r).key === group) && (!month || monthOf(r) === month));
+
+// Google refuses to sign in inside these apps' built-in browsers
+export function inAppBrowser(ua = '') {
+  if (/\bLine\//i.test(ua)) return 'LINE';
+  if (/Instagram/i.test(ua)) return 'Instagram';
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return 'Facebook';
+  if (/TikTok|musical_ly|BytedanceWebview/i.test(ua)) return 'TikTok';
+  return null;
+}
+
+// a "memories" summary of search results; dates are taken_at ('2026-12-01T…')
+export function wrapped(rows) {
+  const dated = rows.filter((r) => r.taken_at).map((r) => r.taken_at).sort();
+  const byMonth = new Map();
+  for (const d of dated) byMonth.set(d.slice(0, 7), (byMonth.get(d.slice(0, 7)) ?? 0) + 1);
+  const busiest = [...byMonth].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0];
+  const groups = groupCounts(rows).filter((g) => g.kind === 'album' || g.kind === 'post');
+  return {
+    total: rows.length,
+    sure: rows.filter((r) => r.sure).length,
+    activities: groups.length,
+    top: groups[0] ?? null,
+    busiest: busiest ? { month: busiest[0], n: busiest[1] } : null,
+    first: dated[0] ?? null,
+    last: dated.at(-1) ?? null,
+    months: [...byMonth].sort((a, b) => a[0].localeCompare(b[0])).map(([month, n]) => ({ month, n })),
+  };
+}
+
+// "not me" answers per 0.05 of distance, to see where strangers start to slip in
+export function feedbackBuckets(rows, from = 0.8, to = 1.3, step = 0.05) {
+  const buckets = [];
+  for (let lo = from; lo < to - 1e-9; lo += step) buckets.push({ lo: +lo.toFixed(2), hi: +(lo + step).toFixed(2), n: 0 });
+  // closer than `from` counts in the first bucket, further than `to` in the last
+  for (const r of rows) (buckets.find((x) => r.distance < x.hi) ?? buckets.at(-1)).n++;
+  return buckets;
+}
