@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pose, progress, LOOP, DISTANCE } from './story.js';
+import { pose, progress, LENGTH, DISTANCE } from './story.js';
 
 test('every card stays a real number in front of the camera through the whole story', () => {
   for (const aspect of [0.5, 1.7]) {
@@ -20,15 +20,13 @@ test('the end is the wall for every card, however late it set off', () => {
   for (let i = 0; i < 40; i++) assert.deepEqual(pose(i, 40, 0.97, 3), pose(i, 40, 1, 3));
 });
 
-test('the show starts as the flying ring, reaches the wall and comes back without a jump', () => {
+test('the show starts as the flying ring, reaches the wall without a jump and stays there', () => {
   assert.equal(progress(0), 0);
   let before = 0;
-  let top = 0;
-  for (let t = 0; t <= LOOP * 2; t += 0.05) {
+  for (let t = 0; t <= LENGTH * 3; t += 0.05) {
     const p = progress(t);
-    assert.ok(p >= 0 && p <= 1 && Math.abs(p - before) < 0.02, `jump at ${t}`);
+    assert.ok(p <= 1 && p >= before && p - before < 0.02, `jump at ${t}`);
     before = p;
-    top = Math.max(top, p);
+    if (t > LENGTH) assert.equal(p, 1);
   }
-  assert.equal(top, 1);
 });

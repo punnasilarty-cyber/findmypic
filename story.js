@@ -1,5 +1,5 @@
 // Home page "card story": one set of picture cards that flies as a tunnel, folds into a drum,
-// then opens into a tilted wall and goes back again, by itself. Plain WebGL, no library.
+// then opens into a tilted wall and stays there. Plain WebGL, no library.
 // The cards show library photos chosen by eye: activities without close-up faces, no documents with names.
 // Drawn posters stand in until they load.
 // To go back to the old hero, remove the <script src="story.js"> tag in index.html.
@@ -94,11 +94,11 @@ export function pose(i, n, p, time, aspect = 1.6) {
 }
 
 // the show runs by itself: [seconds it takes, progress it ends at]; holds repeat the number before
-const SCRIPT = [[6, 0], [3.5, 0.51], [3, 0.51], [3.5, 1], [5, 1], [3.5, 0.51], [3.5, 0]];
-export const LOOP = SCRIPT.reduce((sum, [seconds]) => sum + seconds, 0);
+const SCRIPT = [[6, 0], [3.5, 0.51], [3, 0.51], [3.5, 1]];
+export const LENGTH = SCRIPT.reduce((sum, [seconds]) => sum + seconds, 0);
 
 export function progress(time) {
-  let left = time % LOOP;
+  let left = time;
   let from = 0;
   for (const [seconds, to] of SCRIPT) {
     if (left < seconds) return lerp(from, to, left / seconds);

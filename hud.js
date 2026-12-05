@@ -11,6 +11,14 @@ export function placer(w, h, S, T, { fit = 'cover', mirror = false } = {}) {
   };
 }
 
+// a face box [x, y, width, height] as parts of the photo, moved to parts of a 4:3 frame that crops it to cover
+export function boxInFrame([x, y, width, height], w, h) {
+  const at = placer(w, h, 4, 3);
+  const [left, top] = at([x, y]);
+  const [right, bottom] = at([x + width, y + height]);
+  return [left / 4, top / 3, (right - left) / 4, (bottom - top) / 3];
+}
+
 // the 68 landmarks: [from, to, closed]
 const OUTLINES = [[0, 16], [17, 21], [22, 26], [27, 30], [31, 35], [36, 41, true], [42, 47, true], [48, 59, true], [60, 67, true]];
 // extra spokes so it reads as a mesh

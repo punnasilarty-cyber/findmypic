@@ -5,6 +5,7 @@ import { pagePhotos, checkToken, explain, pageAlbums, missing, countPhotos } fro
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip } from './library.js?v=875815ba';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
+import { boxInFrame } from './hud.js?v=6355225a';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -118,7 +119,11 @@ function figure(photo, hit) {
   const src = thumbUrl(photo.thumb_path);
   const link = el('a', { href: photo.fb_link ?? src, target: '_blank', rel: 'noopener' },
     el('img', { src, alt: photo.name, loading: 'lazy' }));
-  if (hit?.box) link.append(placeRing(el('span', { className: 'ring' }), hit.box));
+  if (hit?.box) {
+    // the card crops the photo to 4:3, so the ring waits for the photo's real shape
+    const img = link.firstChild;
+    img.onload = () => link.append(placeRing(el('span', { className: 'ring' }), boxInFrame(hit.box, img.naturalWidth, img.naturalHeight)));
+  }
   const caption = hit ? `ใกล้เคียง ${score(hit.distance)}% · ${photo.name}` : photo.name;
   return el('figure', {}, link, el('figcaption', { textContent: caption }));
 }
@@ -177,7 +182,8 @@ function showResults(first = false) {
       e.preventDefault();
       openViewer(list, i);
     };
-    fig.querySelector('figcaption').textContent = `ใกล้เคียง ${score(r.distance)}%`;
+    // small tiles: the number alone; the viewer says it in words
+    Object.assign(fig.querySelector('figcaption'), { textContent: `${score(r.distance)}%`, title: 'ความใกล้เคียง' });
     const box = el('input', { type: 'checkbox', checked: chosen.has(r.photo_id), ariaLabel: 'เลือกไว้ดาวน์โหลด' });
     box.onchange = () => {
       chosen[box.checked ? 'add' : 'delete'](r.photo_id);
