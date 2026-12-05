@@ -171,21 +171,37 @@ g.drawImage(qr, 310, 600, 380, 380);
 g.imageSmoothingEnabled = true;
 brackets(265, 555, 470, 470, 70, 11);
 
-box(330, 1052, 340, 70, 35, GOLD);
-say('สแกนเพื่อค้นหา', 500, 1099, 36, INK);
-say('punnasilarty-cyber.github.io/findmypic', 500, 1160, 25, '#fff', 400);
-
-// --- three steps ---
-[['เข้าสู่ระบบ', 'ด้วย Google'], ['เลือกรูปหน้า', 'แล้วติ๊กยินยอม'], ['ดูและดาวน์โหลด', 'รูปของคุณ']].forEach(([a, b], i) => {
-  const x = 50 + i * 307;
-  box(x, 1196, 286, 112, 18, 'rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0.22)', 1.5);
-  g.fillStyle = GOLD;
+// how to use it: point a camera at the code. Nothing here may look like a button to press.
+g.font = `700 56px Seed, 'Leelawadee UI', sans-serif`;
+const wide = g.measureText('สแกน QR นี้').width;
+const left = 500 - (84 + wide) / 2;
+box(left, 1044, 60, 104, 12, null, '#fff', 4);
+box(left + 22, 1052, 16, 4, 2, '#fff');
+brackets(left + 13, 1075, 34, 34, 9, 3.5);
+box(left + 9, 1091, 42, 3, 1.5, GOLD);
+say('สแกน QR นี้', left + 84, 1096, 56, GOLD, 700, 'left');
+say('ใช้กล้องมือถือส่อง', left + 84, 1138, 28, '#fff', 400, 'left');
+// an arrow from the words up to the code
+g.fillStyle = GOLD;
+for (const x of [left - 46, left + 84 + wide + 46]) {
   g.beginPath();
-  g.arc(x + 42, 1252, 25, 0, Math.PI * 2);
+  g.moveTo(x, 1054);
+  g.lineTo(x + 24, 1088);
+  g.lineTo(x + 9, 1088);
+  g.lineTo(x + 9, 1138);
+  g.lineTo(x - 9, 1138);
+  g.lineTo(x - 9, 1088);
+  g.lineTo(x - 24, 1088);
   g.fill();
-  say(String(i + 1), x + 42, 1262, 28, INK);
-  say(a, x + 80, 1245, 23, '#fff', 700, 'left');
-  say(b, x + 80, 1278, 21, '#d6d3e4', 400, 'left');
+}
+say('หรือพิมพ์ในเบราว์เซอร์ punnasilarty-cyber.github.io/findmypic', 500, 1188, 22, '#d6d3e4', 400);
+
+// --- what happens next: plain words, no boxes ---
+[['สแกน QR', 'ด้วยกล้องมือถือ'], ['เข้าสู่ระบบ', 'ด้วย Google'], ['เลือกรูปหน้า', 'แล้วดูรูปของคุณ']].forEach(([a, b], i) => {
+  const x = 80 + i * 300;
+  say(String(i + 1), x + 20, 1280, 64, GOLD);
+  say(a, x + 56, 1250, 25, '#fff', 700, 'left');
+  say(b, x + 56, 1284, 21, '#d6d3e4', 400, 'left');
 });
 
 say('รูปหน้าที่ใช้ค้นไม่ถูกอัปโหลด · สแกนจาก LINE ให้กด "เปิดในเบราว์เซอร์"', 500, 1350, 21, '#e9e7f2', 400);
