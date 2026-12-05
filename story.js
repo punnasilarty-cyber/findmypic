@@ -15,6 +15,17 @@ const PHOTOS = [
   '29e10e6b-0c2e-4dcb-8ce7-114d048e4798', 'f8512c46-9716-4ffb-9f93-699363ec37e2', 'a1718621-d86a-4e39-aba2-a96b363df16a',
   'b9d2fffd-ed1e-4698-aaff-8c540264eb3d', 'a5fc3cd8-5396-499d-8683-dc911c1df18d', '41c9b17a-1e42-482d-9c64-233d509f6e1c',
   'd5c6cb5d-c371-4bde-ba96-a002fcbc3a45',
+  '0ecdd3a3-1a02-4aa8-8f67-979d8c3d97bb', '64c4435c-ba80-460d-88a8-616534f54e25', '05f6a6d5-72c5-4cb1-bca5-df6bf5cd0c9a',
+  'eb41454d-1bef-4a6d-82a1-03ec6747660b', '58ad6ee4-a053-4a15-8c13-923286d7a67e', 'b836b63d-4e41-4b9c-930c-4a70b238f06d',
+  '0fd7c8e0-0c2c-4504-a53d-2a9c08bdea35', '87c6ddbf-683e-4eb8-b6bc-a4da109079e1', '9072dfc3-5fda-4275-a3eb-d46bbad779d5',
+  '20a5e609-005a-4e69-9eae-d9e3927fcf30', '51ec4d0d-9991-49f6-b8e6-2909716af481', 'e3bbb672-3542-40c7-b9b7-dca9d29c2b07',
+  'def1f688-02ec-4605-a1a2-2b50f2814ce9', 'dc5224e5-318c-48f6-a01a-8122be947ec9', 'b76e8755-d669-492b-ac2f-2055836472b3',
+  '8494679d-e789-4c20-b95f-d1cad6a98abb', '33fbf203-779b-4d09-8a8f-e8aae4e47b27', '7f05925d-8d75-46b5-a1f3-a4a87bc9a1c6',
+  'd08d00ce-75b0-4397-af11-ea21a7cbb918', '31c0f1f3-4d66-421f-9c0c-d7d444bc3ab4', '89641262-4e39-4531-bdf1-5a121f2a6150',
+  '74bfa601-1d13-4371-b402-dadbe2d2a1f1', '1bf984cd-96c3-4685-af37-d317352cd174', 'c0d23393-1bf4-4125-bb40-71851f51f112',
+  '2894f144-b6bc-4f72-8d98-3306ef612b54', '6cbafd5c-b146-49c6-9f36-c4e5911d6513', '6078182d-1d8e-4abb-9b54-3ee91a8b5801',
+  '5a19829d-3b11-46b3-830e-be9edeb52ca1', 'bddac6f3-5cf0-441a-83c3-0c0b58ecbf78', 'd0fa1f26-4794-4e31-8aec-5e1c0ebb8d1a',
+  '4748a867-1656-4be8-92d3-d99f9dee1637', '87f15bd5-b6e6-426f-a7e2-3aba884388eb',
 ];
 
 export const FOCAL = 2.4;
@@ -114,13 +125,16 @@ const WORDS = ['กีฬาสี', 'ไหว้ครู', 'ค่ายพ�
   'ทัศนศึกษา', 'ปัจฉิม', 'กีฬา', 'นิทรรศการ', 'วันครู', 'ชมรม', 'กิจกรรม', 'ประชุม'];
 const INKS = [['#1546e0', '#fff'], ['#f4f1e8', '#16161a'], ['#f7c600', '#16161a'], ['#1c1c22', '#f7c600'], ['#e8442e', '#fff']];
 
+// one picture per card, so none repeats: 48 on a wide screen, 35 on a narrow one
+const CELLS = 8; // the sheet holds 8 by 8 pictures of 256 px
+
 // put a photo over cell i, cropped from the middle to the card's 3:4
 function place(sheet, i, photo) {
   const g = sheet.getContext('2d');
   const wide = Math.min(photo.naturalWidth, photo.naturalHeight * 0.75);
   const tall = wide / 0.75;
   g.drawImage(photo, (photo.naturalWidth - wide) / 2, (photo.naturalHeight - tall) / 2, wide, tall,
-    (i % 4) * 512, Math.floor(i / 4) * 512, 512, 512);
+    (i % CELLS) * 256, Math.floor(i / CELLS) * 256, 256, 256);
 }
 
 // 16 made-up posters on one sheet, 4 by 4
@@ -165,6 +179,14 @@ function posters() {
   return sheet;
 }
 
+// the 16 posters repeated over the whole sheet, until the photos arrive
+function blank() {
+  const sheet = Object.assign(document.createElement('canvas'), { width: 2048, height: 2048 });
+  const drawn = posters();
+  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) sheet.getContext('2d').drawImage(drawn, x * 1024, y * 1024, 1024, 1024);
+  return sheet;
+}
+
 const VERTEX = `
 attribute vec2 q;
 uniform vec3 uC, uX, uY, uN;
@@ -191,7 +213,7 @@ float inside(vec2 uv) {
 }
 vec3 picture(vec2 uv) {
   vec2 c = clamp(uv, 0.004, 0.996);
-  return texture2D(uTex, (uCell + vec2(c.x, 1.0 - c.y)) / 4.0).rgb;
+  return texture2D(uTex, (uCell + vec2(c.x, 1.0 - c.y)) / ${CELLS}.0).rgb;
 }
 void main() {
   // a card that hardly moves needs one sample, not 9: far less work for a phone
@@ -252,7 +274,7 @@ function start(story) {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   };
-  upload(posters());
+  upload(blank());
   const image = async (src) => {
     const img = Object.assign(new Image(), { crossOrigin: 'anonymous', src });
     await img.decode();
@@ -260,10 +282,16 @@ function start(story) {
   };
   (async () => {
     await document.fonts.ready;
-    const sheet = posters();
+    const sheet = blank();
     upload(sheet);
-    await Promise.allSettled(PHOTOS.map(async (id, i) => place(sheet, i, await image(`${SUPABASE_URL}/storage/v1/object/public/thumbs/${id}.jpg`))));
-    upload(sheet);
+    // shortcut: chosen once at load; a screen turned from tall to wide shows drawn posters on the extra cards
+    const wanted = PHOTOS.slice(0, canvas.clientWidth < canvas.clientHeight ? 35 : 48);
+    // in dozens, so the first pictures show without waiting for the last
+    for (let from = 0; from < wanted.length; from += 12) {
+      await Promise.allSettled(wanted.slice(from, from + 12).map(async (id, k) =>
+        place(sheet, from + k, await image(`${SUPABASE_URL}/storage/v1/object/public/thumbs/${id}.jpg`))));
+      upload(sheet);
+    }
   })();
 
   const old = document.querySelector('.show');
@@ -274,7 +302,7 @@ function start(story) {
   const header = document.querySelector('.top');
   new ResizeObserver(() => story.style.setProperty('--top-h', `${header.offsetHeight}px`)).observe(header);
   const word = story.querySelector('.story-word');
-  const words = ['กิจกรรม', 'กีฬาสี', 'ลอยกระทง', 'วันเด็ก', 'ลูกเสือ', 'วันสุนทรภู่', 'วิชาการ', 'ค่าย', 'ไหว้ครู'];
+  const words = ['กิจกรรม', 'กีฬาสี', 'วิชาการ', 'ค่าย', 'วันเด็ก'];
   let spoken = 0;
   let frame = 0;
   let visible = false;
@@ -358,7 +386,7 @@ function start(story) {
       gl.uniform3fv(at.uN, normal.map((v) => (v / size) * reach));
       gl.uniform2f(at.uBlur, bx, by);
       gl.uniform1f(at.uBend, k.bend);
-      gl.uniform2f(at.uCell, (k.i % 16) % 4, Math.floor((k.i % 16) / 4));
+      gl.uniform2f(at.uCell, k.i % CELLS, Math.floor(k.i / CELLS));
       gl.uniform1f(at.uAlpha, k.alpha);
       gl.uniform1f(at.uLight, clamp(0.82 + c[2] * 0.07, 0.4, 1.05));
       gl.drawArrays(gl.TRIANGLES, 0, 60);
