@@ -898,6 +898,30 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 .zip-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .zip-bar:has(#zip-go[hidden]) { display: none; }
 .zip-bar .note { margin: 0; }
-.take { padding: 8px 12px 0; }
 .day-head .button { margin-left: auto; align-self: center; }
 footer .button { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+
+/* search page: plain result cards in sections, photo tips, progress and advice (the panel is dark) */
+#results .library { gap: 20px; }
+#results figure { position: relative; }
+#results figcaption { text-align: center; }
+.take { position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 36px; height: 36px; margin: 0; border-radius: 8px; background: rgba(0, 0, 0, 0.55); cursor: pointer; }
+.take input { color-scheme: light; width: 20px; height: 20px; margin: 0; accent-color: var(--yellow); }
+.finder .day-head { color: #b9b8c0; border-color: rgba(255, 255, 255, 0.15); }
+.finder .day-head h3 { color: #fff; font-size: 16px; }
+.how-cards { margin: 0 0 12px; font-size: 13px; color: #b9b8c0; }
+.selfie-tips { margin: 0 0 12px; color: #d8d7de; font-size: 14px; }
+.selfie-tips summary { cursor: pointer; }
+.selfie-tips ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; text-align: center; }
+.selfie-tips svg { width: 100%; max-width: 72px; height: auto; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.selfie-tips .dim { opacity: 0.35; }
+.selfie-tips .shade { fill: #55545f; }
+.selfie-tips li span { display: block; font-size: 12px; }
+.selfie-tips .good b { color: #7fd694; }
+.selfie-tips .poor b { color: #ff8a7d; }
+.search-progress { display: block; width: 100%; height: 8px; margin: 0 0 12px; accent-color: var(--yellow); }
+.search-progress[hidden] { display: none; }
+.advice { margin: 0 0 14px; padding: 12px 16px; border: 1px solid rgba(247, 198, 0, 0.5); border-radius: 12px; color: #e9e8ee; font-size: 14px; }
+.advice[hidden] { display: none; }
+.advice ul { margin: 6px 0 0; padding-left: 20px; }
+#viewer-count { white-space: nowrap; }

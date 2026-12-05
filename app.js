@@ -124,16 +124,12 @@ function figure(photo, hit) {
 }
 
 // a student may ask the school to take a photo down
-function askRemoval(photoId) {
-  const button = el('button', { className: 'button small', type: 'button', textContent: 'แจ้งลบรูปนี้' });
-  button.onclick = async () => {
-    const why = prompt('เหตุผลที่ขอให้ลบ (ไม่บังคับ)');
-    if (why === null) return;
-    button.disabled = true;
-    const { error } = await sb.rpc('request_removal', { p: photoId, why: why.trim() || null });
-    button.textContent = error ? 'ส่งไม่สำเร็จ' : 'ส่งคำขอแล้ว';
-  };
-  return el('div', { className: 'tools' }, button);
+async function askRemoval(photoId, button) {
+  const why = prompt('เหตุผลที่ขอให้ลบ (ไม่บังคับ)');
+  if (why === null) return;
+  button.disabled = true;
+  const { error } = await sb.rpc('request_removal', { p: photoId, why: why.trim() || null });
+  button.textContent = error ? 'ส่งไม่สำเร็จ' : 'ส่งคำขอแล้ว';
 }
 
 // where a photo came from: the post and what it said, the album, and the photo itself on Facebook
@@ -172,6 +168,7 @@ function showResults(first = false) {
   const rows = filterResults(found, { group: $('rf-group').value, month: $('rf-month').value });
   const sure = rows.filter((r) => r.sure);
   const maybe = rows.filter((r) => !r.sure);
+  // the card is the picture; the post, "not me" and removal are in the viewer it opens
   const card = (list) => (r, i) => {
     const fig = figure(r, r);
     // a plain click opens the viewer; ctrl/middle click still opens Facebook in a new tab
@@ -180,34 +177,45 @@ function showResults(first = false) {
       e.preventDefault();
       openViewer(list, i);
     };
-    fig.append(source(r), askRemoval(r.photo_id));
-    const no = el('button', { className: 'button small', type: 'button', textContent: 'ไม่ใช่รูปเรา' });
-    no.onclick = async () => {
-      no.disabled = true;
-      if (!(await notMe(r))) no.disabled = false;
-    };
-    fig.querySelector('.tools').prepend(no);
-    const box = el('input', { type: 'checkbox', checked: chosen.has(r.photo_id) });
+    fig.querySelector('figcaption').textContent = `ใกล้เคียง ${score(r.distance)}%`;
+    const box = el('input', { type: 'checkbox', checked: chosen.has(r.photo_id), ariaLabel: 'เลือกไว้ดาวน์โหลด' });
     box.onchange = () => {
       chosen[box.checked ? 'add' : 'delete'](r.photo_id);
       zipLabel();
     };
-    fig.querySelector('figcaption').before(el('label', { className: 'pick take' }, box, 'เลือกไว้ดาวน์โหลด'));
+    fig.append(el('label', { className: 'take', title: 'เลือกไว้ดาวน์โหลด' }, box));
     return fig;
+  };
+  // sections in the order shown; the viewer walks the same order
+  const sections = (list) => {
+    const groups = byDay(list.map((r) => ({ ...r, id: r.photo_id })));
+    const order = groups.flatMap((g) => g.photos);
+    let i = 0;
+    return groups.map((g) => el('section', {},
+      el('div', { className: 'day-head' },
+        el('h3', { textContent: g.day ? new Date(`${g.day}T00:00:00`).toLocaleDateString('th-TH', { dateStyle: 'long' }) : 'ไม่ทราบวันที่โพสต์' }),
+        el('span', { textContent: `${g.album} · ${g.photos.length} รูป` })),
+      el('div', { className: 'grid found' }, ...g.photos.map((r) => card(order)(r, i++)))));
   };
   surest = sure;
   zipLabel();
   $('results').hidden = false;
   $('memories-open').hidden = !found.length;
   $('loose-hint').hidden = searchedAt === 'loose' || found.filter((r) => r.sure).length >= 3;
-  $('sure').replaceChildren(...sure.map(card(sure)));
+  $('sure').replaceChildren(...sections(sure));
   if (first && sure.length) {
     countTo($('sure-title'), sure.length, (n) => `พบ ${n} รูป`);
     burst();
   } else $('sure-title').textContent = sure.length ? `พบ ${sure.length} รูป` : found.some((r) => r.sure) ? 'ไม่มีรูปที่ใช่แน่ในตัวกรองนี้' : 'ยังไม่พบรูปที่ตรงชัดเจน';
   $('maybe-box').hidden = !maybe.length;
+  // nothing sure at all: say what to try, and how far the archive reaches
+  const none = !found.some((r) => r.sure);
+  $('advice').hidden = !none;
+  $('how-cards').hidden = !found.length;
+  const upTo = $('stat-updated').textContent.trim();
+  $('advice-upto').textContent = /\d/.test(upTo) ? ` ตอนนี้คลังมีโพสต์ถึง ${upTo}` : '';
   $('maybe-title').textContent = `อาจจะใช่ (${maybe.length})`;
-  $('maybe').replaceChildren(...maybe.map(card(maybe)));
+  $('maybe').replaceChildren(...sections(maybe));
   $('rf-count').textContent = rows.length === found.length ? '' : `แสดง ${rows.length} จาก ${found.length} รูป`;
 }
 $('rf-group').onchange = $('rf-month').onchange = () => showResults();
@@ -403,6 +411,7 @@ function openViewer(list, i) {
 function showPhoto(i) {
   at = Math.max(0, Math.min(viewing.length - 1, i));
   const r = viewing[at];
+  Object.assign($('viewer-remove'), { textContent: 'แจ้งลบรูปนี้', disabled: false });
   $('viewer-img').src = thumbUrl(r.thumb_path);
   $('viewer-img').alt = r.name;
   if (r.box) placeRing($('viewer-box'), r.box);
@@ -424,6 +433,7 @@ $('viewer-notme').onclick = async () => {
   if (viewing.length) showPhoto(at);
   else $('viewer').close();
 };
+$('viewer-remove').onclick = () => askRemoval(viewing[at].photo_id, $('viewer-remove'));
 $('viewer-prev').onclick = () => showPhoto(at - 1);
 $('viewer-next').onclick = () => showPhoto(at + 1);
 $('viewer-close').onclick = () => $('viewer').close();
@@ -1336,11 +1346,17 @@ async function useFiles(files) {
   scanning = true;
   refreshButton();
   $('drop').classList.add('busy');
+  // one step per photo read, and one for the search
+  const bar = $('search-progress');
+  Object.assign(bar, { hidden: false, max: files.length + 1, value: 0 });
   const read = [];
   const notes = [];
   try {
     for (const [i, file] of files.entries()) {
       status(files.length > 1 ? `กำลังอ่านใบหน้า รูปที่ ${i + 1}/${files.length}…` : 'กำลังอ่านใบหน้าจากรูป…');
+      bar.value = i + 0.3;
+      // reading holds the page busy: let the new text and bar be drawn first
+      await new Promise((ok) => setTimeout(ok, 50));
       try {
         const bitmap = await createImageBitmap(file);
         const faces = await readFaces(await shrink(bitmap, bitmap.width, bitmap.height, 1200), false);
@@ -1353,6 +1369,7 @@ async function useFiles(files) {
       // consent withdrawn while reading: stop here, search nothing
       if ($('shot').hidden) return;
     }
+    if (!read.length) $('selfie-tips').open = true;
     if (!read.length) return status(files.length > 1 ? 'ไม่พบใบหน้าในรูปที่เลือก ลองรูปที่เห็นหน้าชัดและตรงกว่านี้' : 'ไม่พบใบหน้าในรูปนี้ ลองรูปที่เห็นหน้าชัดและตรงกว่านี้');
     const { query, skipped } = combineSelfies(read.map((r) => r.d));
     for (const k of skipped) {
@@ -1361,9 +1378,11 @@ async function useFiles(files) {
     }
     if (read.some((r) => r.many)) notes.push('รูปที่มีหลายคนใช้หน้าที่ใหญ่ที่สุด');
     const used = read.length - skipped.length;
+    bar.value = files.length + 0.3;
     await search(query, [`ค้นเสร็จแล้ว${used > 1 ? ` ใช้ ${used} รูป` : ''}`, ...notes].join(' · '));
   } finally {
     scanning = false;
+    bar.hidden = true;
     $('drop').classList.remove('busy');
     refreshButton();
   }

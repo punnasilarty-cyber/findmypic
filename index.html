@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=a523a4f1">
+  <link rel="stylesheet" href="style.css?v=49cdebbd">
 </head>
 <body>
   <div id="boot">
@@ -113,7 +113,7 @@
         </details>
         <details>
           <summary>ไม่อยากให้รูปของฉันอยู่ในระบบ ทำอย่างไร</summary>
-          <p>กด "แจ้งลบรูปนี้" ใต้รูปในผลค้นหา หรือติดต่อแอดมินเพจโรงเรียน แอดมินจะตรวจคำขอ</p>
+          <p>เปิดรูปในผลค้นหาแล้วกด "แจ้งลบรูปนี้" หรือติดต่อแอดมินเพจโรงเรียน แอดมินจะตรวจคำขอ</p>
         </details>
         <details>
           <summary>ค้นแล้วไม่เจอรูป</summary>
@@ -163,11 +163,21 @@
             <span class="drop-text"><b>เลือกรูปหน้าของคุณ 1–5 รูป</b><small>ลากมาวางได้ · ต่างมุม ต่างแสง ช่วยให้เจอมากขึ้น</small></span>
           </label>
           <ul class="shots" id="shots" aria-label="รูปที่ใช้ค้น" hidden></ul>
+        <details class="selfie-tips" id="selfie-tips">
+          <summary>รูปแบบไหนค้นได้ดี</summary>
+          <ul>
+            <li class="good"><svg viewBox="0 0 64 64" aria-hidden="true" class="front"><circle cx="32" cy="30" r="17"/><path d="M25 27h.1M39 27h.1M26 37q6 5 12 0"/><path d="M10 62c2-10 11-14 22-14s20 4 22 14"/></svg><span><b>✓</b> หน้าตรง สว่าง</span></li>
+            <li class="poor"><svg viewBox="0 0 64 64" aria-hidden="true" class="dim"><rect x="2" y="2" width="60" height="60" rx="8" class="shade"/><circle cx="32" cy="30" r="17"/><path d="M25 27h.1M39 27h.1M26 37q6 5 12 0"/><path d="M10 62c2-10 11-14 22-14s20 4 22 14"/></svg><span><b>✕</b> มืดเกินไป</span></li>
+            <li class="poor"><svg viewBox="0 0 64 64" aria-hidden="true" class="side"><path d="M36 13c-11 0-18 8-18 17l-5 8h6c0 6 3 9 9 9h4M36 13c8 0 14 7 14 17s-6 17-14 17M25 27h.1"/><path d="M10 62c2-10 11-14 22-14s20 4 22 14"/></svg><span><b>✕</b> หันข้าง</span></li>
+            <li class="poor"><svg viewBox="0 0 64 64" aria-hidden="true" class="mask"><circle cx="32" cy="30" r="17"/><path d="M25 25h.1M39 25h.1"/><rect x="20" y="32" width="24" height="13" rx="5" class="shade"/><path d="M20 35l-5-4M44 35l5-4"/><path d="M10 62c2-10 11-14 22-14s20 4 22 14"/></svg><span><b>✕</b> มีของบังหน้า</span></li>
+          </ul>
+        </details>
         <label class="agree">
           <input type="checkbox" id="consent">
           <span>ฉันยินยอมให้อ่านใบหน้าจากรูปนี้ เพื่อค้นหารูปของฉันเท่านั้น · อ่านในเครื่อง รูปไม่ถูกอัปโหลด · เอาติ๊กออกได้ทุกเมื่อ <a class="nowrap" href="privacy.html">รายละเอียด</a></span>
         </label>
         <p id="status" role="status" aria-live="polite">กำลังโหลดตัวอ่านใบหน้า…</p>
+        <progress id="search-progress" class="search-progress" aria-label="ความคืบหน้าการค้น" hidden></progress>
         <button type="button" class="button primary" id="reload-models" hidden>ลองโหลดใหม่</button>
         <section id="results" hidden>
           <div class="results-head">
@@ -178,16 +188,26 @@
             <button type="button" class="button primary" id="zip-go" hidden></button>
             <span class="note" id="zip-note" role="status"></span>
           </div>
+          <p class="how-cards" id="how-cards">กดรูปเพื่อดูโพสต์ ดาวน์โหลด หรือแจ้งลบ · ติ๊กมุมรูปเพื่อเลือกบางรูป</p>
+          <div class="advice" id="advice" hidden>
+            <b>ลองแบบนี้ดู</b>
+            <ul>
+              <li>เลือกพร้อมกัน 3–5 รูป ต่างมุม ต่างแสง</li>
+              <li>ใช้รูปหน้าตรง สว่าง ไม่มีแมสก์ แว่นดำ หรือมือบัง</li>
+              <li>ใช้รูปถ่ายช่วงใกล้กับวันกิจกรรม หน้าจะใกล้เคียงกว่า</li>
+              <li>รูปกิจกรรมของคุณอาจยังไม่อยู่ในคลัง<span id="advice-upto"></span></li>
+            </ul>
+          </div>
           <p class="loose-hint" id="loose-hint" hidden>เจอน้อยไปไหม <button type="button" class="button small" id="loose-try">ลองหาแบบกว้าง</button></p>
           <div class="result-filter" id="result-filter" hidden>
             <label>ที่มา <select id="rf-group"></select></label>
             <label>ช่วงเวลา <select id="rf-month"></select></label>
             <span class="note" id="rf-count" role="status"></span>
           </div>
-          <div id="sure" class="grid found"></div>
+          <div id="sure" class="library"></div>
           <details id="maybe-box">
             <summary id="maybe-title"></summary>
-            <div id="maybe" class="grid found"></div>
+            <div id="maybe" class="library"></div>
           </details>
         </section>
         </div>
@@ -435,6 +455,7 @@
       <button type="button" class="button small" id="viewer-ring" aria-pressed="true">กรอบหน้าฉัน</button>
       <button type="button" class="button small" id="viewer-download">ดาวน์โหลด</button>
       <button type="button" class="button small" id="viewer-notme">ไม่ใช่รูปเรา</button>
+      <button type="button" class="button small" id="viewer-remove">แจ้งลบรูปนี้</button>
       <button type="button" class="button small" id="viewer-close">ปิด</button>
     </div>
     <div class="viewer-stage" id="viewer-stage">
@@ -458,6 +479,6 @@
   <script src="boot.js?v=427f79bf"></script>
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
-  <script type="module" src="app.js?v=610777d5"></script>
+  <script type="module" src="app.js?v=48fd2736"></script>
 </body>
 </html>
