@@ -53,11 +53,20 @@ const short = (text, max = 48) => {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
 
+// Facebook's own catch-all albums: they hold ordinary posts, so the post says more than their name
+const CATCH_ALL = new Set(['รูปภาพ', 'การอัพโหลดผ่านมือถือ']);
+
+// a post often has no words; its day then tells it from the others
+const postName = (p) => {
+  if (p.post_text?.trim()) return short(p.post_text);
+  return p.taken_at ? `โพสต์ ${new Date(p.taken_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}` : 'โพสต์ของเพจ';
+};
+
 // an album, a Page post, a Page photo whose post is unknown, or one the school uploaded
 export function origin(p) {
   const id = p.id ?? p.photo_id ?? '';
-  if (p.album) return { kind: 'album', key: `album:${p.album}`, label: p.album, link: p.album_link ?? null };
-  if (p.post_link) return { kind: 'post', key: `post:${p.post_link}`, label: p.post_text ? short(p.post_text) : 'โพสต์ของเพจ', link: p.post_link };
+  if (p.album && !(p.post_link && CATCH_ALL.has(p.album))) return { kind: 'album', key: `album:${p.album}`, label: p.album, link: p.album_link ?? null };
+  if (p.post_link) return { kind: 'post', key: `post:${p.post_link}`, label: postName(p), link: p.post_link };
   if (id.startsWith('fb:')) return { kind: 'fb', key: 'fb', label: 'รูปจากเพจ (ไม่ทราบโพสต์)', link: null };
   return { kind: 'upload', key: 'upload', label: 'รูปที่โรงเรียนอัปโหลด', link: null };
 }

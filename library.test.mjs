@@ -136,3 +136,11 @@ test('photos go to the phone ten at a time, then start over', () => {
   assert.deepEqual([shareBatch(24, 0), shareBatch(24, 20), shareBatch(24, 24)].map((b) => [b.from, b.to]), [[0, 10], [20, 24], [0, 10]]);
   assert.match(shareBatch(3, 0).label, /\(3 รูป\)/);
 });
+
+test('catch-all albums show as their posts, real albums keep their name', () => {
+  const post = (album, post_text) => origin({ id: 'fb:1', album, post_link: 'https://www.facebook.com/9_1', post_text, taken_at: '2026-12-03T05:00:00Z' });
+  assert.deepEqual([post('รูปภาพ', 'ไหว้ครู 69\nรายละเอียด').label, post('การอัพโหลดผ่านมือถือ', null).kind], ['ไหว้ครู 69', 'post']);
+  assert.match(post('รูปภาพ', null).label, /^โพสต์ 3 /);
+  assert.equal(post('วันลอยกระทง', 'x').label, 'วันลอยกระทง');
+  assert.equal(origin({ id: 'fb:1', album: 'รูปภาพ' }).kind, 'album');
+});
