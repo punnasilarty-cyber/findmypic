@@ -1,15 +1,24 @@
 <!doctype html>
-<html lang="th">
+<html lang="th" class="booting">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FindMyPic — หารูปกิจกรรมของฉัน</title>
   <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
   <meta name="theme-color" content="#16161a">
-  <link rel="icon" href="favicon.svg">
+  <link rel="icon" href="logo-cut.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="boot">
+    <div class="boot-mark" aria-hidden="true"><img src="logo-cut.png" alt=""></div>
+    <b>FindMyPic</b>
+    <progress id="boot-bar" max="100" value="10" aria-label="กำลังโหลด"></progress>
+    <p id="boot-text" role="status">กำลังเปิดเว็บ…</p>
+    <button type="button" class="button" id="boot-skip" hidden>เข้าเว็บเลย ไม่ต้องรอ</button>
+    <button type="button" class="button primary" id="boot-reload" hidden>ลองโหลดใหม่</button>
+  </div>
+  <noscript><style>#boot { display: none; } html.booting { overflow: auto; }</style></noscript>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-crowd" viewBox="0 0 80 50"><g fill="currentColor" stroke="none"><circle cx="18" cy="22" r="8"/><path d="M4 50c0-11 6-18 14-18s14 7 14 18z"/><circle cx="62" cy="22" r="8"/><path d="M48 50c0-11 6-18 14-18s14 7 14 18z"/><circle cx="40" cy="16" r="10"/><path d="M22 50c0-14 8-22 18-22s18 8 18 22z"/></g></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
@@ -37,7 +46,7 @@
       <div class="show">
         <div class="show-in">
           <div class="pitch">
-            <p class="org"><img src="logo.png" alt="">โรงเรียนสังขะวิทยาคม</p>
+            <p class="org"><img src="logo-cut.png" alt="">โรงเรียนสังขะวิทยาคม</p>
             <h1 id="home-title"><span>ค้นหารูป</span><span class="gold">ของคุณ</span><span class="sub">จากทุกกิจกรรมในคลัง</span></h1>
             <p class="lead">อัปโหลดรูปหน้าครั้งเดียว ระบบหารูปที่มีคุณให้ ไม่ต้องเลื่อนหาทีละอัลบั้ม</p>
             <div class="row">
@@ -103,7 +112,7 @@
       </div>
 
       <div class="finale" data-reveal>
-        <div class="emblem" aria-hidden="true"><img src="logo.png" alt=""></div>
+        <div class="emblem" aria-hidden="true"><img src="logo-cut.png" alt=""></div>
         <h2>รูปของคุณรออยู่</h2>
         <a class="button dark big" href="#/search">เริ่มค้นหาเลย</a>
       </div>
@@ -210,7 +219,7 @@
                   <div><dt>ไม่สำเร็จ</dt><dd id="fb-failed">0</dd></div>
                 </dl>
                 <p id="sync-status" role="status" aria-live="polite"></p>
-                <p class="fb-help"><a class="button small" href="fb-token.html" target="_blank" rel="noopener">วิธีขอโทเคนของเพจ (ทีละขั้น พร้อมภาพ)</a></p>
+                <p class="fb-help"><a class="button small" href="fb-token-easy.html" target="_blank" rel="noopener">ขอโทเคนยังไง (จับมือทำทีละข้อ)</a></p>
               </form>
               <div class="card">
                 <h2>อัปโหลดรูปกิจกรรม</h2>
@@ -281,6 +290,7 @@
     </div>
   </footer>
 
+  <script src="boot.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"
           integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA"
           crossorigin="anonymous"></script>

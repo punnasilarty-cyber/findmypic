@@ -47,7 +47,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .brand b { display: block; font-size: 17px; }
 .brand small { display: block; color: #c9c9ce; font-size: 13px; }
 .mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--yellow); color: var(--black); }
-.mark.logo { background: #fff; border-radius: 50%; padding: 3px; }
+.mark.logo { background: none; border-radius: 0; padding: 0; }
 .mark img { width: 100%; height: 100%; object-fit: contain; }
 .menu { display: flex; gap: 4px; }
 .menu a {
@@ -109,7 +109,7 @@ body { overflow-x: clip; }
 .show { margin: -40px calc(50% - 50vw) 0; background: radial-gradient(90% 70% at 78% 30%, rgba(247, 198, 0, 0.28), transparent 60%), var(--black); color: #fff; overflow: hidden; }
 .show-in { max-width: 1080px; margin: 0 auto; padding: 56px 24px 72px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; min-height: min(640px, calc(100vh - 150px)); }
 .org { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 20px; padding: 6px 16px 6px 6px; border-radius: 99px; border: 1px solid rgba(247, 198, 0, 0.5); font-size: 14px; font-weight: 700; }
-.org img { width: 32px; height: 32px; object-fit: contain; background: #fff; border-radius: 50%; padding: 2px; }
+.org img { width: 32px; height: 32px; object-fit: contain; }
 .pitch h1 { font-size: clamp(44px, 7vw, 88px); line-height: 1.22; margin-bottom: 16px; }
 .pitch h1 span { display: block; }
 .pitch h1 .sub { font-size: 0.34em; margin-top: 8px; color: #fff; }
@@ -173,7 +173,7 @@ body { overflow-x: clip; }
 .finale { margin-top: 80px; padding: 56px 24px; text-align: center; border-radius: 28px; background: repeating-conic-gradient(from 0deg at 50% 38%, #f7c600 0 8deg, #ffd21f 8deg 16deg); }
 .finale h2 { margin: 16px 0 24px; font-size: clamp(30px, 5vw, 52px); }
 .emblem { position: relative; width: 140px; height: 140px; margin: 0 auto; }
-.emblem img { width: 100%; height: 100%; object-fit: contain; background: #fff; border-radius: 50%; padding: 14px; }
+.emblem img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
 .emblem::after { content: ''; position: absolute; inset: -12px; border: 3px dashed var(--black); border-radius: 50%; }
 
 .faq { border-top: 1px solid var(--line); max-width: 760px; margin: 0 auto; }
@@ -596,3 +596,27 @@ progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-c
 .fb-count dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .fb-help summary { cursor: pointer; font-weight: 700; }
 .fb-help ol, .fb-help p { font-size: 14px; color: #55545e; }
+.finder .agree.ask { padding: 10px 12px; border-radius: 12px; outline: 2px solid var(--yellow); background: rgba(247, 198, 0, 0.14); color: #fff; font-weight: 700; }
+
+/* --- loading screen (boot.js). The ring spins on the compositor, so it keeps moving while the face reader warms up --- */
+#boot {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; justify-items: center; gap: 14px;
+  padding: 24px; text-align: center; background: #16161a; color: #fff; transition: opacity 0.35s var(--ease);
+}
+#boot.done { opacity: 0; pointer-events: none; }
+.boot-mark { position: relative; width: 112px; height: 112px; display: grid; place-items: center; }
+.boot-mark::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid rgb(255 255 255 / 0.12);
+  border-top-color: var(--yellow); animation: boot-spin 0.9s linear infinite;
+}
+.boot-mark img { width: 84px; height: 84px; object-fit: contain; }
+@keyframes boot-spin { to { transform: rotate(1turn); } }
+#boot b { font-size: 24px; }
+#boot p { margin: 0; color: #c9c8d0; min-height: 1.7em; }
+#boot progress { width: min(240px, 70vw); height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: #34343c; accent-color: var(--yellow); }
+#boot progress::-webkit-progress-bar { background: #34343c; }
+#boot progress::-webkit-progress-value { background: var(--yellow); }
+#boot progress::-moz-progress-bar { background: var(--yellow); }
+html.booting { overflow: hidden; }
+/* hero animations wait, then play from the start once the page is shown */
+html.booting body > :not(#boot) *, html.booting body > :not(#boot) *::before, html.booting body > :not(#boot) *::after { animation-play-state: paused !important; }

@@ -71,17 +71,20 @@ async function loadStats() {
 }
 
 // --- face reading ---
+// progress for the loading screen (boot.js)
+const boot = (percent, text) => dispatchEvent(new CustomEvent('findmypic-boot', { detail: { percent, text } }));
+
 async function loadModels() {
   const { nets, tf } = faceapi;
   // Brave and some phones block WebGL; tfjs then falls to wasm, whose files we do not ship. CPU is slower but always works.
   if (!(await tf.setBackend('webgl').catch(() => false))) await tf.setBackend('cpu');
   await tf.ready();
   // the precise detector (5 MB) is only for admins adding group photos; it loads on first use
-  await Promise.all([
-    nets.tinyFaceDetector.loadFromUri(MODELS),
-    nets.faceLandmark68Net.loadFromUri(MODELS),
-    nets.faceRecognitionNet.loadFromUri(MODELS),
-  ]);
+  let loaded = 0;
+  boot(30, 'กำลังโหลดตัวอ่านใบหน้า…');
+  await Promise.all([nets.tinyFaceDetector, nets.faceLandmark68Net, nets.faceRecognitionNet]
+    .map((net) => net.loadFromUri(MODELS).then(() => boot(30 + 20 * ++loaded))));
+  boot(95, 'เกือบเสร็จแล้ว…');
   // WebGL builds its shaders on the first run; do that now, not when the student is waiting
   if (tf.getBackend() === 'webgl') {
     const blank = Object.assign(document.createElement('canvas'), { width: 160, height: 160 });
@@ -680,9 +683,11 @@ $('add-admin').onsubmit = async (e) => {
 };
 
 // --- student: one photo of yourself, read on this device, never uploaded or stored ---
+// a photo can always be chosen; its face is read only once consent is ticked
 let scanning = false;
+let pending = null;
 function refreshButton() {
-  $('selfie').disabled = !ready || scanning || !$('consent').checked;
+  $('selfie').disabled = scanning;
 }
 function clearSearch() {
   $('results').hidden = true;
@@ -693,10 +698,35 @@ function clearSearch() {
 // consent is given afresh each visit, never carried over by the browser restoring the form
 $('consent').checked = false;
 $('consent').onchange = () => {
-  if (!$('consent').checked) clearSearch();
-  if (ready) status($('consent').checked ? 'เลือกรูปหน้าของคุณได้เลย' : 'ติ๊กยินยอมก่อน แล้วเลือกรูป');
-  refreshButton();
+  if ($('consent').checked) return tryStart();
+  pending = null;
+  clearSearch();
+  status('เลือกรูปหน้าของคุณ แล้วติ๊กยินยอมเพื่อค้นหา');
 };
+function pick(file) {
+  if (scanning) return;
+  clearSearch();
+  pending = file;
+  $('shot').src = URL.createObjectURL(file);
+  $('shot').hidden = false;
+  tryStart();
+}
+function tryStart() {
+  $('consent').parentElement.classList.toggle('ask', !!pending && !$('consent').checked);
+  if (!pending) {
+    if (ready) status('เลือกรูปหน้าของคุณได้เลย');
+    return;
+  }
+  if (!$('consent').checked) return status('ติ๊กยินยอมด้านบน แล้วระบบจะค้นให้ทันที');
+  if (!ready) {
+    // a failed load keeps its own message and reload button
+    if ($('reload-models').hidden) status('กำลังโหลดตัวอ่านใบหน้า จะค้นให้เองเมื่อพร้อม');
+    return;
+  }
+  const file = pending;
+  pending = null;
+  useFile(file);
+}
 
 // only these 128 numbers leave the device, never the image
 async function search(descriptor, done) {
@@ -714,7 +744,7 @@ async function search(descriptor, done) {
 $('selfie').onchange = (e) => {
   const file = e.target.files[0];
   e.target.value = '';
-  if (file) useFile(file);
+  if (file) pick(file);
 };
 async function useFile(file) {
   clearSearch();
@@ -743,12 +773,7 @@ async function useFile(file) {
   }
 }
 
-// the photo box also takes a dropped file, and points at consent when it is not given yet
-const askConsent = () => {
-  status('ติ๊กยินยอมก่อน แล้วเลือกรูป');
-  $('consent').focus();
-};
-$('drop').onclick = () => !$('consent').checked && askConsent();
+// the photo box also takes a dropped file
 $('drop').ondragover = (e) => {
   e.preventDefault();
   $('drop').classList.add('over');
@@ -759,8 +784,7 @@ $('drop').ondrop = (e) => {
   $('drop').classList.remove('over');
   const file = [...e.dataTransfer.files].find((f) => f.type.startsWith('image/'));
   if (!file) return status('วางได้เฉพาะไฟล์รูป');
-  if (!$('consent').checked) return askConsent();
-  if (ready && !scanning) useFile(file);
+  pick(file);
 };
 
 $('reload-models').onclick = $('reload-reader').onclick = () => location.reload();
@@ -775,12 +799,14 @@ for (let attempt = 1; !ready; attempt++) {
   try {
     await loadModels();
     ready = true;
+    boot(100);
     busy(false);
     refreshButton();
-    status($('consent').checked ? 'พร้อมแล้ว เลือกรูปหน้าของคุณได้เลย' : 'พร้อมแล้ว ติ๊กยินยอมก่อน แล้วเลือกรูป');
+    tryStart();
     $('reader-note').textContent = 'ตัวอ่านใบหน้าพร้อมแล้ว เพิ่มรูปได้';
   } catch (error) {
     console.error(error);
+    boot(100); // the page's own message and retry take over
     if (attempt >= 3) {
       // the cause is shown, so a screenshot is enough to see what went wrong
       reader(`โหลดตัวอ่านใบหน้าไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่ (${String(error.message || error).slice(0, 120)})`);
