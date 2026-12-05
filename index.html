@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=2eb6d094">
+  <link rel="stylesheet" href="style.css?v=80dc318c">
 </head>
 <body>
   <div id="boot">
@@ -290,6 +290,10 @@
             <button type="button" data-tab="requests" aria-pressed="false">คำขอลบ <span class="badge" id="req-badge" hidden></span></button>
             <button type="button" data-tab="users" aria-pressed="false">ผู้ใช้</button>
           </div>
+          <div class="card load-error" id="load-error" role="alert" hidden>
+            <p id="load-error-text"></p>
+            <button type="button" class="button primary small" id="load-retry">ลองใหม่</button>
+          </div>
 
           <div data-panel="overview">
             <dl class="kpis" id="kpis"></dl>
@@ -518,6 +522,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=77d1f128"></script>
-  <script type="module" src="app.js?v=a1283e4f"></script>
+  <script type="module" src="app.js?v=d9783480"></script>
 </body>
 </html>

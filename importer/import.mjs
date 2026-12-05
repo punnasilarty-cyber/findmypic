@@ -1,9 +1,10 @@
-// Adds the Page's photos from this computer:  node importer/import.mjs [all|uploaded|posts|<album id>]
+// Adds the Page's photos from this computer:  node importer/import.mjs [all|new|uploaded|posts|<album id>]
 // Ctrl+C stops after the photos in hand; run it again to carry on (photos already in are skipped).
 import { createInterface } from 'node:readline';
 import { pagePhotos, checkToken, explain, pickImage } from '../fb.js';
 import { ahead, space } from '../library.js';
 import { loadReader } from './read.mjs';
+import { recent } from './recent.mjs';
 import { connect } from './cloud.mjs';
 import { compare, median, GOOD } from './check.mjs';
 
@@ -85,7 +86,7 @@ async function main() {
     console.log(`  ไม่สำเร็จ ${item.id}: ${error.message}`);
   };
   try {
-    for await (const { item, value, error } of ahead(pagePhotos(token, fetch, from), 4, job)) {
+    for await (const { item, value, error } of ahead(from === 'new' ? recent((part) => pagePhotos(token, fetch, part), known) : pagePhotos(token, fetch, from), 4, job)) {
       if (stop) break;
       if (known.has(item.id)) {
         n.skipped++;

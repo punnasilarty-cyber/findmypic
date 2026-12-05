@@ -1000,3 +1000,7 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
   #results figure { border-radius: 6px; }
   #results figcaption { font-size: 10px; padding: 0 5px; }
 }
+
+.load-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-color: #e0523f; }
+.load-error[hidden] { display: none; }
+.load-error p { margin: 0; font-weight: 700; }

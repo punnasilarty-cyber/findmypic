@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
 import { pagePhotos, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js?v=d100368b';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip } from './library.js?v=875815ba';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip, readPages } from './library.js?v=55f39769';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 import { boxInFrame } from './hud.js?v=6355225a';
@@ -575,14 +575,7 @@ async function removePhoto(photo) {
 }
 
 // the server returns at most 1000 rows per request, so read in pages
-async function readAll(query) {
-  const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const page = must(await query().range(from, from + 999));
-    rows.push(...page);
-    if (page.length < 1000) return rows;
-  }
-}
+const readAll = (query) => readPages(async (from, to) => must(await query().range(from, to)));
 
 // reads how full the project is, and shows whether Supabase answers at all. null = could not tell
 async function checkSpace() {
@@ -618,11 +611,27 @@ async function noRoom() {
 const SPACE_EVERY = 20; // photos between checks while adding
 $('space-check').onclick = () => checkSpace();
 
+// false until the list of photos has loaded: counts would read 0 and an import would think all is new
+let libraryOk = false;
+// each part loads on its own: one that fails is named, the rest still show
 async function loadAdmin() {
-  await Promise.all([loadLibrary(), loadRequests(), loadPeople(), loadAccess(), checkSpace()]);
-  await loadOverview();
+  const parts = [['รายการรูป', loadLibrary], ['คำขอลบ', loadRequests], ['ผู้ใช้', loadPeople], ['การเข้าถึง', loadAccess], ['พื้นที่', checkSpace]];
+  const done = await Promise.allSettled(parts.map(([, load]) => load()));
+  libraryOk = done[0].status === 'fulfilled';
+  const failed = parts.filter((_, i) => done[i].status === 'rejected').map(([name]) => name);
+  for (const d of done) if (d.status === 'rejected') console.error(d.reason);
+  await loadOverview().catch((error) => {
+    console.error(error);
+    failed.push('สถิติ');
+  });
+  $('load-error').hidden = !failed.length;
+  $('load-error-text').textContent = `โหลดไม่สำเร็จ: ${failed.join(', ')} · ข้อมูลในคลังไม่ได้หาย ลองใหม่อีกครั้ง`;
   $('loaded-at').textContent = `ข้อมูลเมื่อ ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
 }
+$('load-retry').onclick = async () => {
+  $('load-retry').disabled = true;
+  await loadAdmin().finally(() => ($('load-retry').disabled = false));
+};
 $('search-days').onchange = () => loadOverview().catch((error) => ($('loaded-at').textContent = error.message));
 $('reload').onclick = () => loadAdmin().catch((error) => ($('loaded-at').textContent = error.message));
 
@@ -636,14 +645,14 @@ async function loadOverview() {
   const searches = await readAll(() => sb.from('search_log').select('at, hits').gte('at', since).order('at'));
   const shown = library.filter((p) => !p.hidden);
   const newest = shown.reduce((max, p) => (p.indexed_at > max ? p.indexed_at : max), '');
-  $('kpis').replaceChildren(...[
+  $('kpis').replaceChildren(...(!libraryOk ? [] : [
     ['รูปที่ค้นได้', shown.length],
     ['ใบหน้าทั้งหมด', shown.reduce((sum, p) => sum + p.faces, 0)],
     ['รูปที่ไม่พบใบหน้า', shown.filter((p) => !p.faces).length],
     ['รูปที่ซ่อนไว้', library.length - shown.length],
     ['คำขอลบรอดู', waitingRequests],
     ['เพิ่มรูปล่าสุด', date(newest)],
-  ].map(([label, value]) => el('div', {}, el('dt', { textContent: label }), el('dd', { textContent: value.toLocaleString('th-TH') }))));
+  ]).map(([label, value]) => el('div', {}, el('dt', { textContent: label }), el('dd', { textContent: value.toLocaleString('th-TH') }))));
 
   // where the searchable photos came from, and the biggest albums and posts
   const groups = groupCounts(shown);
@@ -656,10 +665,11 @@ async function loadOverview() {
     return el('li', {}, el('span', { textContent: label }), el('span', { className: 'track' }, bar), el('b', { textContent: n.toLocaleString('th-TH') }));
   }));
   const top = groups.filter((g) => g.kind === 'album' || g.kind === 'post').slice(0, 8);
-  $('top-groups').replaceChildren(...(top.length ? top.map((g) => el('li', {},
+  $('top-groups').replaceChildren(...(!libraryOk ? [] : top.length ? top.map((g) => el('li', {},
     g.link ? el('a', { href: g.link, target: '_blank', rel: 'noopener', textContent: `${KIND[g.kind]}${g.label}` }) : el('span', { textContent: `${KIND[g.kind]}${g.label}` }),
     el('small', { textContent: `${g.photos.toLocaleString('th-TH')} รูป · ${g.faces.toLocaleString('th-TH')} ใบหน้า` })))
     : [el('li', { className: 'note', textContent: 'ยังไม่มีรูปจากอัลบั้มหรือโพสต์' })]));
+  if (!libraryOk) $('kinds').replaceChildren();
 
   // where people said "not me": strangers slipping in close to 1.05 mean the bar for "sure" is too loose
   const { data: answers } = await sb.from('match_feedback').select('distance, sure').limit(5000);
@@ -1058,6 +1068,7 @@ $('sync-stop').onclick = () => {
 };
 $('sync-button').onclick = async () => {
   if (!fbToken) return;
+  if (!libraryOk) return ($('sync-status').textContent = 'รายการรูปในคลังยังโหลดไม่สำเร็จ กด "ลองใหม่" ด้านบนก่อนดึง');
   resetTotal();
   busy(true);
   stopSync = false;

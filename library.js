@@ -206,3 +206,15 @@ export function zip(files) {
   const size = index.reduce((n, p) => n + p.length, 0);
   return [...parts, ...index, record([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, size], [4, offset], [2, 0]])];
 }
+
+// every row of a query that answers at most `size` at a time, asking for `at` pages side by side
+export async function readPages(page, size = 1000, at = 4) {
+  const rows = [];
+  for (let from = 0; ; from += size * at) {
+    const batch = await Promise.all(Array.from({ length: at }, (_, i) => page(from + i * size, from + (i + 1) * size - 1)));
+    for (const some of batch) {
+      rows.push(...some);
+      if (some.length < size) return rows;
+    }
+  }
+}

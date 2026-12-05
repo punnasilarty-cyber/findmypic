@@ -123,3 +123,11 @@ test('a zip holds every file with its checksum and where it starts', async () =>
   assert.equal(out.subarray(at + 30, at + 30 + nameLength).toString(), 'รูป.jpg');
   assert.equal(out[at + 30 + nameLength], 4);
 });
+
+test('paged reading keeps every row in order, whatever the total', async () => {
+  const { readPages } = await import('./library.js');
+  for (const total of [0, 1, 9, 10, 11, 40, 41, 87]) {
+    const all = Array.from({ length: total }, (_, i) => i);
+    assert.deepEqual(await readPages(async (from, to) => all.slice(from, to + 1), 10, 4), all);
+  }
+});
