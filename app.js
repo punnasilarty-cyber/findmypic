@@ -1474,7 +1474,7 @@ function pick(files) {
 function tryStart() {
   $('consent').parentElement.classList.toggle('ask', !!pending && !$('consent').checked);
   if (!pending) {
-    if (ready) status('เลือกรูปหน้าของคุณได้เลย');
+    if (ready) status('');
     return;
   }
   if (!$('consent').checked) return status('ติ๊กยินยอมด้านบน แล้วระบบจะค้นให้ทันที');
@@ -1498,7 +1498,7 @@ async function search(descriptor, done, level = 'normal') {
       await refreshSearcher();
       return status('ต้องเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์ก่อนค้นหา');
     }
-    return status(error.message.includes('too many') ? 'ค้นบ่อยเกินไป รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+    return status(error.message.includes('too many') ? 'ค้นครบชั่วโมงละ 30 ครั้งแล้ว รอสักครู่แล้วลองใหม่' : 'ค้นหาไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
   }
   lastQuery = descriptor;
   searchedAt = level;

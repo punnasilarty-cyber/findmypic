@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=4250292f">
+  <link rel="stylesheet" href="style.css?v=7ab4805a">
 </head>
 <body>
   <div id="boot">
@@ -195,9 +195,13 @@
         <div id="finder-body" hidden>
           <div class="me-bar">
             <span class="avatar" id="me-avatar" aria-hidden="true"></span>
-            <span class="me-name"><b id="me-email"></b><small id="me-rank"></small><small>ค้นได้ชั่วโมงละ 30 ครั้ง</small></span>
+            <span class="me-name"><b id="me-email"></b><small id="me-rank" hidden></small></span>
             <button type="button" class="button small" id="me-logout">ออกจากระบบ</button>
           </div>
+          <label class="agree">
+            <input type="checkbox" id="consent">
+            <span>ยินยอมให้อ่านใบหน้าเพื่อค้นรูปของฉันเท่านั้น · อ่านในเครื่อง ไม่อัปโหลด · ถอนได้ทุกเมื่อ <a class="nowrap" href="privacy.html">รายละเอียด</a></span>
+          </label>
           <label class="drop" id="drop">
             <input type="file" id="selfie" accept="image/*" multiple disabled>
             <img id="shot" alt="รูปที่คุณเลือก" hidden>
@@ -227,10 +231,6 @@
             <li class="poor"><svg viewBox="0 0 64 64" aria-hidden="true" class="mask"><circle cx="32" cy="30" r="17"/><path d="M25 25h.1M39 25h.1"/><rect x="20" y="32" width="24" height="13" rx="5" class="shade"/><path d="M20 35l-5-4M44 35l5-4"/><path d="M10 62c2-10 11-14 22-14s20 4 22 14"/></svg><span><b>✕</b> มีของบังหน้า</span></li>
           </ul>
         </details>
-        <label class="agree">
-          <input type="checkbox" id="consent">
-          <span>ฉันยินยอมให้อ่านใบหน้าจากรูปนี้ เพื่อค้นหารูปของฉันเท่านั้น · อ่านในเครื่อง รูปไม่ถูกอัปโหลด · เอาติ๊กออกได้ทุกเมื่อ <a class="nowrap" href="privacy.html">รายละเอียด</a></span>
-        </label>
         <p id="status" role="status" aria-live="polite">กำลังโหลดตัวอ่านใบหน้า…</p>
         <progress id="search-progress" class="search-progress" aria-label="ความคืบหน้าการค้น" hidden></progress>
         <button type="button" class="button primary" id="reload-models" hidden>ลองโหลดใหม่</button>
@@ -574,6 +574,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=77d1f128"></script>
-  <script type="module" src="app.js?v=c1d5c972"></script>
+  <script type="module" src="app.js?v=1ed7ffcb"></script>
 </body>
 </html>
