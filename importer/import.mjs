@@ -13,13 +13,14 @@ const from = process.argv[2] ?? 'all';
 // typed or pasted without showing on screen; kept only in memory
 const askHidden = (question) => new Promise((ok) => {
   const lines = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-  process.stdout.write(question);
   lines._writeToOutput = () => {};
   lines.question('', (answer) => {
     lines.close();
     process.stdout.write('\n');
     ok(answer.trim());
   });
+  // after question(): it clears the line, which would wipe a prompt written before it
+  process.stdout.write(question);
 });
 
 const download = async (url) => {
