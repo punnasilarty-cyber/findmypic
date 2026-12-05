@@ -156,6 +156,9 @@ let found = [];
 // photos ticked for the zip; and what the button takes when nothing is ticked
 let chosen = new Set();
 let surest = [];
+// photos the person said are theirs (their faces widen the next search), and ones they said are not
+const confirmed = new Set();
+const rejected = new Set();
 const KIND = { album: 'อัลบั้ม: ', post: 'โพสต์: ', fb: '', upload: '' };
 const monthName = (key) => (key ? new Date(`${key}-01T00:00:00`).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) : 'ไม่ทราบวันที่');
 function renderResults(rows) {
@@ -184,12 +187,12 @@ function showResults(first = false) {
     };
     // small tiles: the number alone; the viewer says it in words
     Object.assign(fig.querySelector('figcaption'), { textContent: `${score(r.distance)}%`, title: 'ความใกล้เคียง' });
-    const box = el('input', { type: 'checkbox', checked: chosen.has(r.photo_id), ariaLabel: 'เลือกไว้ดาวน์โหลด' });
+    const box = el('input', { type: 'checkbox', checked: chosen.has(r.photo_id), ariaLabel: 'เลือกรูปนี้' });
     box.onchange = () => {
       chosen[box.checked ? 'add' : 'delete'](r.photo_id);
       zipLabel();
     };
-    fig.append(el('label', { className: 'take', title: 'เลือกไว้ดาวน์โหลด' }, box));
+    fig.append(el('label', { className: 'take', title: 'ติ๊กรูปที่เป็นคุณ เพื่อค้นเพิ่มหรือดาวน์โหลด' }, box));
     return fig;
   };
   // sections in the order shown; the viewer walks the same order
@@ -231,7 +234,24 @@ function zipLabel() {
   const n = toZip().length;
   $('zip-go').hidden = !n;
   $('zip-go').textContent = chosen.size ? `ดาวน์โหลดที่เลือก ${n} รูป (.zip)` : `ดาวน์โหลดทั้งหมด ${n} รูป (.zip)`;
+  $('more-go').hidden = !chosen.size;
+  $('more-go').textContent = `ใช่ฉัน ${chosen.size} รูป ค้นเพิ่ม`;
 }
+$('more-go').onclick = async () => {
+  if (!lastQuery || scanning) return;
+  const ticked = new Set(chosen);
+  const before = new Set(found.map((r) => r.photo_id));
+  for (const id of ticked) confirmed.add(id);
+  $('more-go').disabled = true;
+  const ok = await search(lastQuery, '', searchedAt);
+  $('more-go').disabled = false;
+  if (!ok) return;
+  // the ticks stay, so the same photos can still be downloaded
+  chosen = ticked;
+  showResults();
+  const more = found.filter((r) => !before.has(r.photo_id)).length;
+  status(more ? `เจอเพิ่ม ${more} รูป ดูในผลด้านล่าง` : 'ไม่เจอรูปเพิ่มจากที่ติ๊ก ลองติ๊กรูปมุมอื่นของคุณ');
+};
 $('zip-go').onclick = async () => {
   const rows = toZip();
   const files = [];
@@ -304,6 +324,9 @@ async function notMe(r) {
     status('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');
     return false;
   }
+  rejected.add(r.photo_id);
+  confirmed.delete(r.photo_id);
+  chosen.delete(r.photo_id);
   found = found.filter((x) => x.photo_id !== r.photo_id);
   showResults();
   status('ขอบคุณ เอารูปนี้ออกจากผลของคุณแล้ว ระบบจะใช้คำตอบนี้ปรับให้แม่นขึ้น');
@@ -1395,6 +1418,8 @@ function clearShots() {
 function clearSearch() {
   $('results').hidden = true;
   lastQuery = null;
+  confirmed.clear();
+  rejected.clear();
   if ($('shot').src) URL.revokeObjectURL($('shot').src);
   $('shot').removeAttribute('src');
   $('shot').hidden = true;
@@ -1441,7 +1466,8 @@ function tryStart() {
 // only these 512 numbers leave the device, never the image
 async function search(descriptor, done, level = 'normal') {
   status('กำลังค้นในคลังรูป…');
-  const { data, error } = await sb.rpc('find_my_photos_512', { q: JSON.stringify(descriptor), strictness: level });
+  const mine = [...confirmed].slice(-10);
+  const { data, error } = await sb.rpc('find_my_photos_512', { q: JSON.stringify(descriptor), strictness: level, ...(mine.length && { mine }) });
   if (error) {
     if (error.code === '42501') {
       await refreshSearcher();
@@ -1454,11 +1480,12 @@ async function search(descriptor, done, level = 'normal') {
   // without the sources the photos still show
   const { data: from } = data.length ? await sb.rpc('photo_sources', { ids: data.map((r) => r.photo_id) }) : { data: [] };
   const byId = new Map((from ?? []).map((s) => [s.photo_id, s]));
-  renderResults(data.map((r) => ({ ...r, ...byId.get(r.photo_id) })));
+  renderResults(data.filter((r) => !rejected.has(r.photo_id)).map((r) => ({ ...r, ...byId.get(r.photo_id) })));
   // a wider search is asked for to see more, so its extra photos start open
   $('maybe-box').open = level === 'loose';
   $('results').scrollIntoView();
   status(done);
+  return true;
 }
 // the wider search reuses the same numbers; the photos are not read twice
 $('loose-try').onclick = () => {
