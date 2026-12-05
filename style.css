@@ -65,6 +65,11 @@ footer p { margin: 0 0 4px; }
 footer b { color: #fff; }
 footer a { color: #fff; }
 footer .draft { color: var(--yellow); }
+/* privacy.html has a plain footer; only the home page footer is in columns */
+footer .foot { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px 32px; align-items: start; }
+footer .foot p { margin: 0 0 8px; }
+footer .foot .legal { grid-column: 1 / -1; margin: 0; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.14); font-size: 12px; }
+@media (max-width: 760px) { footer .foot { grid-template-columns: 1fr; } }
 .beta { margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: #f7c600; color: #16161a; font-size: 10px; font-style: normal; letter-spacing: 0.06em; vertical-align: 2px; }
 .users { margin: 16px 0 0; text-align: center; font-weight: 600; }
 .substats { margin: 14px 0 0; text-align: center; font-size: 13px; opacity: .65; }
