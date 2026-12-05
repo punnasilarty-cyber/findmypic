@@ -104,6 +104,17 @@ async function loadUsers() {
   $('me-rank').textContent = mine && `${mine} จาก ${n(s.users)}`;
 }
 
+// counted once a day per browser; local previews only read the number
+async function loadVisits() {
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
+  const counting = location.hostname !== 'localhost' && localStorage.getItem('findmypic-visit') !== today;
+  const { data, error } = await sb.rpc('site_visit', { counting });
+  if (error) return;
+  if (counting) localStorage.setItem('findmypic-visit', today);
+  $('stat-visits').textContent = Number(data).toLocaleString('th-TH');
+}
+loadVisits().catch(console.error);
+
 // --- face reading ---
 // progress for the loading screen (boot.js)
 const boot = (percent, text) => dispatchEvent(new CustomEvent('findmypic-boot', { detail: { percent, text } }));
