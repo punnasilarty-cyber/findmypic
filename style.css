@@ -1052,3 +1052,11 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 :root[data-theme='dark'] footer { border-top-width: 1px; }
 :root[data-theme='dark'] .finder { border-bottom: 0; }
 :root[data-theme='dark'] :is(.button.primary:not(:disabled), .upload input:not(:disabled) + span, .button.google:not(:disabled)) { box-shadow: 0 2px 0 var(--yellow-deep); }
+
+/* the headlines over the photo wall have to win against it */
+.story h1, .story h1 b, .story-end h2 { font-weight: 700; }
+.story-end { background: radial-gradient(closest-side, rgba(11, 11, 12, 0.94), rgba(11, 11, 12, 0.6) 55%, transparent); }
+.story-end h2 { text-shadow: 0 2px 6px #000, 0 0 36px #000; }
+/* a slow ring around the way in (motion on only) */
+.fx .story .story-foot .button.primary { animation: invite 2.4s ease-out infinite; }
+@keyframes invite { 0% { box-shadow: 0 0 0 0 rgba(247, 198, 0, 0.65); } 70%, 100% { box-shadow: 0 0 0 18px rgba(247, 198, 0, 0); } }
