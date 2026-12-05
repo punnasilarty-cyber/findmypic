@@ -2,54 +2,24 @@
 <html lang="th">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'">
-  <meta name="viewport" content="width=830">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://bukvoafoxemoppmsrekf.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>โปสเตอร์ QR — FindMyPic</title>
   <link rel="icon" href="logo-cut.png">
   <style>
     @page { size: A4; margin: 0; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { margin: 0; background: #77756d; color: #16161a; font: 16px/1.5 'Leelawadee UI', Tahoma, sans-serif; text-align: center; }
-    .how { margin: 12px; color: #fff; }
-    #save { margin-top: 16px; padding: 14px 28px; border: 0; border-radius: 12px; background: #f7c600; color: #16161a; font: 700 24px/1.3 inherit; font-family: inherit; cursor: pointer; }
-    main { width: 210mm; height: 297mm; margin: 0 auto 12px; background: #fff; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
-    header { width: 100%; background: #f7c600; padding: 12mm 14mm 10mm; border-bottom: 3mm solid #16161a; }
-    header img { width: 30mm; height: 30mm; }
-    h1 { margin: 3mm 0 0; font-size: 38pt; line-height: 1.25; }
-    header p { margin: 1mm 0 0; font-size: 16pt; }
-    .qr { width: 96mm; height: 96mm; margin-top: 8mm; border: 1.5mm solid #16161a; border-radius: 6mm; padding: 2mm; }
-    .scan { margin: 4mm 0 0; font-size: 22pt; font-weight: 700; }
-    .url { margin: 0; font-size: 12pt; }
-    ol { display: flex; gap: 6mm; margin: 8mm 12mm 0; padding: 0; list-style: none; counter-reset: step; }
-    li { flex: 1; counter-increment: step; font-size: 13pt; }
-    li::before { content: counter(step); display: block; width: 11mm; height: 11mm; margin: 0 auto 2mm; border-radius: 50%; background: #f7c600; font-weight: 700; font-size: 16pt; line-height: 11mm; }
-    footer { margin-top: auto; width: 100%; background: #16161a; color: #fff; padding: 5mm 12mm; font-size: 11pt; }
-    footer p { margin: 0; }
-    @media print { body { background: #fff; } .how, #save { display: none; } main { margin: 0; } }
+    body { margin: 0; background: #16161a; color: #fff; font: 16px/1.5 'Leelawadee UI', Tahoma, sans-serif; text-align: center; }
+    .how { margin: 8px 12px 12px; color: #c9c9ce; }
+    #save { margin-top: 16px; padding: 12px 24px; border: 0; border-radius: 12px; background: #f7c600; color: #16161a; font-family: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+    canvas { display: block; width: min(210mm, 100%); height: auto; margin: 0 auto 12px; }
+    @media print { .how, #save { display: none; } canvas { width: 210mm; height: 297mm; margin: 0; } }
   </style>
 </head>
 <body>
-  <button type="button" id="save">ดาวน์โหลดโปสเตอร์ (PNG)</button>
+  <button type="button" id="save" disabled>ดาวน์โหลดโปสเตอร์ (PNG)</button>
   <p class="how">หรือกด Ctrl + P เพื่อพิมพ์ เลือกกระดาษ A4 ขอบ "ไม่มี"</p>
-  <main>
-    <header>
-      <img src="logo-cut.png" alt="">
-      <h1>หารูปกิจกรรมของคุณ</h1>
-      <p>โรงเรียนสังขะวิทยาคม · FindMyPic</p>
-    </header>
-    <img class="qr" src="qr.svg" alt="คิวอาร์โค้ดไปที่ punnasilarty-cyber.github.io/findmypic">
-    <p class="scan">สแกนเพื่อเริ่มค้นหา</p>
-    <p class="url">punnasilarty-cyber.github.io/findmypic</p>
-    <ol>
-      <li>เข้าสู่ระบบด้วย Google</li>
-      <li>เลือกรูปหน้าของคุณ แล้วติ๊กยินยอม</li>
-      <li>ดูและดาวน์โหลดรูปของคุณ</li>
-    </ol>
-    <footer>
-      <p>รูปหน้าที่ใช้ค้นไม่ถูกอัปโหลด · ถ้าสแกนจาก LINE ให้กด "เปิดในเบราว์เซอร์"</p>
-      <p>ฉบับทดลอง อยู่ระหว่างรอโรงเรียนตรวจสอบ</p>
-    </footer>
-  </main>
+  <canvas id="poster" role="img" aria-label="โปสเตอร์ FindMyPic โรงเรียนสังขะวิทยาคม: ในรูปกิจกรรมมีคุณอยู่ไหม สแกนคิวอาร์โค้ดหรือเข้า punnasilarty-cyber.github.io/findmypic เข้าสู่ระบบด้วย Google เลือกรูปหน้าของคุณ แล้วดาวน์โหลดรูป (รุ่นเบต้า)"></canvas>
   <script type="module" src="poster.js"></script>
 </body>
 </html>

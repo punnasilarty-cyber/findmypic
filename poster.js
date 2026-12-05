@@ -1,91 +1,200 @@
-// The poster as a PNG: drawn from what the page already shows (same words, same pictures, same
-// places), so the page stays the one thing to edit. 6 pixels per millimetre of the A4 sheet.
-const sheet = document.querySelector('main');
+// The poster is drawn here, once, so the screen, the printout and the PNG are the same picture.
+// Coordinates are on a 1000 x 1414 sheet (A4), drawn at 200 dpi.
+import { SUPABASE_URL } from './config.js';
 
-document.getElementById('save').onclick = async () => {
-  await Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode()));
-  const page = sheet.getBoundingClientRect();
-  const k = 1260 / page.width;
-  const canvas = Object.assign(document.createElement('canvas'), { width: 1260, height: Math.round(page.height * k) });
-  const g = canvas.getContext('2d');
-  const place = (r) => [(r.left - page.left) * k, (r.top - page.top) * k, r.width * k, r.height * k];
-  const px = (value) => parseFloat(value) * k;
+const canvas = document.getElementById('poster');
+const W = 1000;
+const H = 1414;
+canvas.width = 1654;
+canvas.height = 2339;
+const g = canvas.getContext('2d');
+g.scale(canvas.width / W, canvas.height / H);
 
-  // backgrounds, borders and the round step numbers
-  const box = (el, style, rect) => {
-    const [x, y, w, h] = rect;
-    g.beginPath();
-    g.roundRect(x, y, w, h, style.borderRadius.endsWith('%') ? w / 2 : px(style.borderRadius));
-    if (style.backgroundColor !== 'rgba(0, 0, 0, 0)') {
-      g.fillStyle = style.backgroundColor;
-      g.fill();
-    }
-    if (el.tagName === 'HEADER') {
-      g.fillStyle = style.borderBottomColor;
-      g.fillRect(x, y + h - px(style.borderBottomWidth), w, px(style.borderBottomWidth));
-    } else if (parseFloat(style.borderTopWidth)) {
-      g.lineWidth = px(style.borderTopWidth);
-      g.strokeStyle = style.borderTopColor;
-      g.stroke();
-    }
-  };
-  for (const el of [sheet, ...sheet.querySelectorAll('*')]) box(el, getComputedStyle(el), place(el.getBoundingClientRect()));
+const GOLD = '#f7c600';
+const INK = '#0a0a12';
 
-  for (const img of sheet.querySelectorAll('img')) {
-    const style = getComputedStyle(img);
-    const [x, y, w, h] = place(img.getBoundingClientRect());
-    const inset = px(style.paddingTop) + px(style.borderTopWidth);
-    g.imageSmoothingEnabled = !img.classList.contains('qr');
-    g.drawImage(img, x + inset, y + inset, w - 2 * inset, h - 2 * inset);
-  }
-
-  // words, line by line where the browser put them
-  g.textBaseline = 'middle';
-  const write = (text, style, rect) => {
-    const [x, y, , h] = place(rect);
-    g.font = `${style.fontWeight} ${px(style.fontSize)}px ${style.fontFamily}`;
-    g.fillStyle = style.color;
-    g.fillText(text, x, y + h / 2);
-  };
-  const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const style = getComputedStyle(node.parentElement);
-    // Thai has no spaces between words, so find where each line breaks letter by letter
-    let line = null;
-    for (let i = 0; i < node.length; i++) {
-      range.setStart(node, i);
-      range.setEnd(node, i + 1);
-      const rect = range.getClientRects()[0];
-      if (!rect) continue;
-      if (line && Math.abs(rect.top - line.rect.top) > rect.height / 2) {
-        write(line.text.trim(), style, line.rect);
-        line = null;
-      }
-      if (line) line.text += node.data[i];
-      else if (node.data[i].trim()) line = { text: node.data[i], rect };
-    }
-    if (line) write(line.text.trim(), style, line.rect);
-  }
-  // the step numbers come from CSS, which the walk above cannot see
-  sheet.querySelectorAll('li').forEach((li, i) => {
-    const style = getComputedStyle(li, '::before');
-    const [x, y, w] = place(li.getBoundingClientRect());
-    const size = px(style.width);
-    g.beginPath();
-    g.arc(x + w / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-    g.fillStyle = style.backgroundColor;
-    g.fill();
-    g.fillStyle = style.color;
-    g.font = `700 ${px(style.fontSize)}px ${style.fontFamily}`;
-    g.textAlign = 'center';
-    g.fillText(i + 1, x + w / 2, y + size / 2);
-    g.textAlign = 'start';
-  });
-
-  canvas.toBlob((blob) => {
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'findmypic-poster.png' });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }, 'image/png');
+const picture = async (src) => {
+  // anonymous: a photo from storage must not taint the canvas, or it could not be saved
+  const img = Object.assign(new Image(), { crossOrigin: 'anonymous', src });
+  await img.decode();
+  return img;
 };
+const font = (file, weight) => new FontFace('Seed', `url(fonts/${file}) format('woff2')`, { weight }).load().then((f) => document.fonts.add(f));
+const [logo, qr] = await Promise.all([
+  picture('logo-cut.png'),
+  picture('qr.svg'),
+  font('LINESeedSansTH_W_Rg.woff2', '400'),
+  font('LINESeedSansTH_W_Bd.woff2', '700'),
+]);
+
+// chosen by eye from the home page's list (story.js): activities without close-up faces.
+// A photo deleted from the library just leaves its place empty.
+const photos = await Promise.all([
+  '41c9b17a-1e42-482d-9c64-233d509f6e1c', // the whole school in a circle, from above
+  '48501e27-1b26-495f-b22e-47236f2c32a8', // a trip, by the big machine
+  'a1718621-d86a-4e39-aba2-a96b363df16a', // flag parade
+  'e39641ae-a8e3-484d-935a-0cfece95fb95', // yellow shirts on the boat
+  'e3b1af8f-2e22-485d-a966-7146bddf23dc', // scout camp
+  'd5c6cb5d-c371-4bde-ba96-a002fcbc3a45', // classroom
+].map((id) => picture(`${SUPABASE_URL}/storage/v1/object/public/thumbs/${id}.jpg`).catch(() => null)));
+
+const box = (x, y, w, h, r, fill, stroke, line = 2) => {
+  g.beginPath();
+  g.roundRect(x, y, w, h, r);
+  if (fill) {
+    g.fillStyle = fill;
+    g.fill();
+  }
+  if (stroke) {
+    g.lineWidth = line;
+    g.strokeStyle = stroke;
+    g.stroke();
+  }
+};
+const say = (text, x, y, size, color = '#fff', weight = 700, align = 'center') => {
+  g.font = `${weight} ${size}px Seed, 'Leelawadee UI', sans-serif`;
+  g.fillStyle = color;
+  g.textAlign = align;
+  g.textBaseline = 'alphabetic';
+  g.fillText(text, x, y);
+};
+const glow = (x, y, r, color) => {
+  const fill = g.createRadialGradient(x, y, 0, x, y, r);
+  fill.addColorStop(0, color);
+  fill.addColorStop(1, 'transparent');
+  g.fillStyle = fill;
+  g.fillRect(0, 0, W, H);
+};
+// corner brackets, the mark of "a face was found here"
+const brackets = (x, y, w, h, arm, line) => {
+  g.lineWidth = line;
+  g.strokeStyle = GOLD;
+  g.lineCap = 'round';
+  for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
+    g.beginPath();
+    g.moveTo(cx + dx * arm, cy);
+    g.lineTo(cx, cy);
+    g.lineTo(cx, cy + dy * arm);
+    g.stroke();
+  }
+};
+
+// --- space ---
+g.fillStyle = INK;
+g.fillRect(0, 0, W, H);
+glow(500, 790, 620, 'rgba(247, 198, 0, 0.30)');
+glow(80, 180, 520, 'rgba(96, 70, 190, 0.42)');
+glow(950, 1180, 520, 'rgba(30, 110, 190, 0.34)');
+
+// light rays out of the code
+g.save();
+g.translate(500, 790);
+for (let i = 0; i < 36; i++) {
+  g.rotate(Math.PI / 18);
+  const ray = g.createLinearGradient(0, 0, 760, 0);
+  ray.addColorStop(0.2, 'rgba(255, 214, 60, 0.11)');
+  ray.addColorStop(1, 'transparent');
+  g.fillStyle = ray;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(760, -24);
+  g.lineTo(760, 24);
+  g.fill();
+}
+g.restore();
+
+// the same stars every time
+let seed = 7;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 420; i++) {
+  g.fillStyle = `rgba(255, ${230 + random() * 25 | 0}, ${180 + random() * 75 | 0}, ${0.25 + random() * 0.65})`;
+  g.beginPath();
+  g.arc(random() * W, random() * H, random() ** 3 * 2.6 + 0.4, 0, Math.PI * 2);
+  g.fill();
+}
+for (const [rx, ry, turn, alpha] of [[480, 190, -0.22, 0.5], [540, 250, 0.18, 0.28]]) {
+  g.beginPath();
+  g.ellipse(500, 800, rx, ry, turn, 0, Math.PI * 2);
+  g.lineWidth = 1.6;
+  g.strokeStyle = `rgba(247, 198, 0, ${alpha})`;
+  g.stroke();
+}
+
+// real activity photos drifting by
+[[116, 132, -0.15], [884, 132, 0.14], [128, 662, -0.12], [872, 650, 0.13], [126, 928, 0.1], [874, 938, -0.11]].forEach(([x, y, turn], i) => {
+  const photo = photos[i];
+  if (!photo) return;
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.shadowColor = 'rgba(0, 0, 0, 0.65)';
+  g.shadowBlur = 40;
+  g.shadowOffsetY = 20;
+  box(-108, -83, 216, 166, 10, '#fbf9f1');
+  g.shadowColor = 'transparent';
+  // fill the frame, cutting what does not fit
+  const scale = Math.max(200 / photo.naturalWidth, 150 / photo.naturalHeight);
+  const [w, h] = [200 / scale, 150 / scale];
+  g.drawImage(photo, (photo.naturalWidth - w) / 2, (photo.naturalHeight - h) / 2, w, h, -100, -75, 200, 150);
+  g.restore();
+});
+
+// --- words ---
+g.shadowColor = 'rgba(247, 198, 0, 0.7)';
+g.shadowBlur = 50;
+g.fillStyle = GOLD;
+g.beginPath();
+g.arc(500, 116, 72, 0, Math.PI * 2);
+g.fill();
+g.shadowColor = 'transparent';
+g.drawImage(logo, 438, 54, 124, 124);
+
+say('โรงเรียนสังขะวิทยาคม', 500, 230, 28, '#e9e7f2', 400);
+say('ในรูปกิจกรรม', 500, 330, 80);
+const gold = g.createLinearGradient(0, 350, 0, 460);
+gold.addColorStop(0, '#fff1a8');
+gold.addColorStop(0.55, GOLD);
+gold.addColorStop(1, '#d99400');
+g.shadowColor = 'rgba(247, 198, 0, 0.65)';
+g.shadowBlur = 60;
+say('มีคุณอยู่ไหม?', 500, 450, 118, gold);
+g.shadowColor = 'transparent';
+say('รูปกิจกรรมกว่า 9,000 รูป ให้ระบบช่วยหาหน้าคุณ', 500, 520, 31, '#e9e7f2', 400);
+
+// --- the code ---
+g.shadowColor = 'rgba(247, 198, 0, 0.75)';
+g.shadowBlur = 80;
+box(295, 585, 410, 410, 28, '#fff');
+g.shadowColor = 'transparent';
+g.imageSmoothingEnabled = false;
+g.drawImage(qr, 310, 600, 380, 380);
+g.imageSmoothingEnabled = true;
+brackets(265, 555, 470, 470, 70, 11);
+
+box(330, 1052, 340, 70, 35, GOLD);
+say('สแกนเพื่อค้นหา', 500, 1099, 36, INK);
+say('punnasilarty-cyber.github.io/findmypic', 500, 1160, 25, '#fff', 400);
+
+// --- three steps ---
+[['เข้าสู่ระบบ', 'ด้วย Google'], ['เลือกรูปหน้า', 'แล้วติ๊กยินยอม'], ['ดูและดาวน์โหลด', 'รูปของคุณ']].forEach(([a, b], i) => {
+  const x = 50 + i * 307;
+  box(x, 1196, 286, 112, 18, 'rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0.22)', 1.5);
+  g.fillStyle = GOLD;
+  g.beginPath();
+  g.arc(x + 42, 1252, 25, 0, Math.PI * 2);
+  g.fill();
+  say(String(i + 1), x + 42, 1262, 28, INK);
+  say(a, x + 80, 1245, 23, '#fff', 700, 'left');
+  say(b, x + 80, 1278, 21, '#d6d3e4', 400, 'left');
+});
+
+say('รูปหน้าที่ใช้ค้นไม่ถูกอัปโหลด · สแกนจาก LINE ให้กด "เปิดในเบราว์เซอร์"', 500, 1350, 21, '#e9e7f2', 400);
+say('FindMyPic รุ่นเบต้า (Beta) · ฉบับทดลอง อยู่ระหว่างรอโรงเรียนตรวจสอบ', 500, 1384, 18, GOLD, 400);
+
+const save = document.getElementById('save');
+save.disabled = false;
+save.onclick = () => canvas.toBlob((blob) => {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'findmypic-poster.png' });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}, 'image/png');
