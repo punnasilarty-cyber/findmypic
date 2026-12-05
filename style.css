@@ -102,6 +102,12 @@ label { display: block; font-weight: 700; margin-bottom: 8px; }
 .fx .cheer-heart { animation: beat 2.4s ease-in-out infinite; }
 @keyframes beat { 0%, 70%, 100% { scale: 1; } 80% { scale: 1.12; } 90% { scale: 1; } }
 @media (max-width: 560px) { .cheer { justify-content: center; text-align: center; } .cheer .button { width: 100%; justify-content: center; } }
+.maker { margin: 32px 0 0; padding: 32px 24px; border-radius: 24px; text-align: center; color: #fff; border: 1px solid rgba(247, 198, 0, 0.45); background: radial-gradient(90% 70% at 50% 0%, #4a3a00, #16161a 70%); }
+.maker p { margin: 8px 0 0; color: #d9d8de; }
+.maker .maker-role { color: #b9b8c0; font-size: 14px; }
+.maker h2 { margin: 4px 0 0; font-size: clamp(30px, 6vw, 48px); line-height: 1.35; color: #f7c600; }
+.maker .maker-en { margin: 0; letter-spacing: 0.04em; }
+.maker .maker-alumni { display: inline-block; margin-top: 12px; padding: 6px 18px; border-radius: 99px; background: #f7c600; color: #16161a; font-weight: 700; }
 [data-page="support"] { text-align: center; }
 .donate { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 24px 0; }
 .donate figure { flex: 0 1 380px; margin: 0; padding: 12px; }
