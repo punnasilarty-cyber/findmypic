@@ -669,10 +669,10 @@ html.booting body > :not(#boot) *, html.booting body > :not(#boot) *::before, ht
 
 /* --- admin: overview extras --- */
 #kinds li { grid-template-columns: minmax(110px, 12em) 1fr 48px; }
-.top { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; font-size: 14px; }
-.top li { padding-left: 4px; }
-.top a, .top span { display: block; font-weight: 700; overflow-wrap: anywhere; }
-.top small { color: var(--muted); }
+.top-list { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; font-size: 14px; }
+.top-list li { padding-left: 4px; }
+.top-list a, .top-list span { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.top-list small { color: var(--muted); }
 .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .card-head h2 { margin: 0; }
 .card-head select { width: auto; }
