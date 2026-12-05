@@ -109,3 +109,17 @@ test('the library splits into a section per day and album, unknown days last', a
   assert.deepEqual(got, [['2026-11-20', 'จากโพสต์ของเพจ', 'fb:2'], ['2026-11-13', 'รูปภาพ', 'fb:1,fb:3'], ['', 'อัปโหลดเอง', 'file:x']]);
   assert.deepEqual(byDay(list, 'old').map((g) => g.day), ['2026-11-13', '2026-11-20', '']);
 });
+
+test('a zip holds every file with its checksum and where it starts', async () => {
+  const { zip, crc32 } = await import('./library.js');
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+  const out = Buffer.concat(zip([{ name: 'a.jpg', bytes: Uint8Array.of(1, 2, 3) }, { name: 'รูป.jpg', bytes: Uint8Array.of(4) }]));
+  const end = out.length - 22;
+  assert.deepEqual([out.readUInt32LE(0), out.readUInt32LE(end), out.readUInt16LE(end + 10)], [0x04034b50, 0x06054b50, 2]);
+  const index = out.readUInt32LE(end + 16);
+  const second = index + 46 + out.readUInt16LE(index + 28);
+  const at = out.readUInt32LE(second + 42);
+  const nameLength = out.readUInt16LE(at + 26);
+  assert.equal(out.subarray(at + 30, at + 30 + nameLength).toString(), 'รูป.jpg');
+  assert.equal(out[at + 30 + nameLength], 4);
+});

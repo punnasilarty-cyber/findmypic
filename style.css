@@ -893,3 +893,11 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 .library .links { display: flex; gap: 14px; margin: 0; padding: 2px 12px 8px; font-size: 13px; min-height: 1.6em; }
 .library .links a { display: inline; }
 .library figure .tools { margin-top: auto; padding: 8px 12px; border-top: 1px solid var(--line); }
+
+/* pick and download several results; whole sections in the library */
+.zip-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.zip-bar:has(#zip-go[hidden]) { display: none; }
+.zip-bar .note { margin: 0; }
+.take { padding: 8px 12px 0; }
+.day-head .button { margin-left: auto; align-self: center; }
+footer .button { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.5); }

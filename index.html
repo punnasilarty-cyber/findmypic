@@ -9,8 +9,10 @@
   <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
   <meta name="theme-color" content="#16161a">
   <link rel="icon" href="logo-cut.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=bcc663ca">
+  <link rel="stylesheet" href="style.css?v=a523a4f1">
 </head>
 <body>
   <div id="boot">
@@ -172,6 +174,10 @@
             <h2 id="sure-title"></h2>
             <button type="button" class="button memories-button" id="memories-open">✦ สรุปความทรงจำของฉัน</button>
           </div>
+          <div class="zip-bar">
+            <button type="button" class="button primary" id="zip-go" hidden></button>
+            <span class="note" id="zip-note" role="status"></span>
+          </div>
           <p class="loose-hint" id="loose-hint" hidden>เจอน้อยไปไหม <button type="button" class="button small" id="loose-try">ลองหาแบบกว้าง</button></p>
           <div class="result-filter" id="result-filter" hidden>
             <label>ที่มา <select id="rf-group"></select></label>
@@ -256,7 +262,7 @@
               <p class="note" id="search-note"></p>
               <ul class="bars" id="days"></ul>
             </div>
-            <p><button type="button" class="button" id="reload">โหลดข้อมูลใหม่</button> <span class="note" id="loaded-at"></span></p>
+            <p><button type="button" class="button" id="reload">โหลดข้อมูลใหม่</button> <span class="note" id="loaded-at"></span> <a class="button" href="poster.html" target="_blank" rel="noopener">พิมพ์โปสเตอร์ QR</a></p>
           </div>
 
           <div data-panel="add" hidden>
@@ -443,12 +449,15 @@
     <div>
       <p><b>FindMyPic · โรงเรียนสังขะวิทยาคม</b></p>
       <p>จัดทำโดย Punnasin Namwat · <a href="privacy.html">ความเป็นส่วนตัว</a></p>
+      <p><button type="button" class="button small" id="install" hidden>ติดตั้งเป็นแอปบนเครื่องนี้</button></p>
+      <p id="install-ios" hidden>ติดตั้งบน iPhone: กดปุ่มแชร์ใน Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"</p>
       <p class="draft">ฉบับทดลอง อยู่ระหว่างรอโรงเรียนตรวจสอบก่อนเปิดใช้จริง</p>
     </div>
   </footer>
 
   <script src="boot.js?v=427f79bf"></script>
   <script type="module" src="fx.js"></script>
-  <script type="module" src="app.js?v=7f3390f1"></script>
+  <script type="module" src="pwa.js"></script>
+  <script type="module" src="app.js?v=610777d5"></script>
 </body>
 </html>

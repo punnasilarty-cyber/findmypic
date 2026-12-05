@@ -172,3 +172,37 @@ export function byDay(list, sort = 'new') {
   const way = sort === 'old' ? 1 : -1;
   return [...groups.values()].sort((a, b) => (!a.day) - (!b.day) || way * a.day.localeCompare(b.day) || a.album.localeCompare(b.album, 'th'));
 }
+
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+export const crc32 = (bytes) => (bytes.reduce((c, b) => CRC[(c ^ b) & 255] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0;
+
+// A zip of [{ name, bytes }] without compression (photos are compressed already), as parts for a Blob.
+// shortcut: no zip64, so under 4 GB and 65535 files; far beyond what one person's search returns
+export function zip(files) {
+  const record = (fields) => {
+    const out = new DataView(new ArrayBuffer(fields.reduce((n, [size]) => n + size, 0)));
+    let at = 0;
+    for (const [size, value] of fields) {
+      out[size === 2 ? 'setUint16' : 'setUint32'](at, value, true);
+      at += size;
+    }
+    return new Uint8Array(out.buffer);
+  };
+  const parts = [];
+  const index = [];
+  let offset = 0;
+  for (const { name, bytes } of files) {
+    const label = new TextEncoder().encode(name);
+    // version, "names are UTF-8", stored, no time, date 1980-01-01, checksum, sizes, name length
+    const common = [[2, 20], [2, 0x800], [2, 0], [2, 0], [2, 33], [4, crc32(bytes)], [4, bytes.length], [4, bytes.length], [2, label.length], [2, 0]];
+    parts.push(record([[4, 0x04034b50], ...common]), label, bytes);
+    index.push(record([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]), label);
+    offset += 30 + label.length + bytes.length;
+  }
+  const size = index.reduce((n, p) => n + p.length, 0);
+  return [...parts, ...index, record([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, size], [4, offset], [2, 0]])];
+}

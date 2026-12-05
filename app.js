@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
 import { pagePhotos, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js?v=d100368b';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay } from './library.js?v=ac663543';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip } from './library.js?v=875815ba';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 
@@ -152,10 +152,15 @@ function source(r) {
 // rows from find_my_photos: { photo_id, name, fb_link, thumb_path, box, distance, sure }
 // plus { album, album_link, post_link, post_text, taken_at } from photo_sources
 let found = [];
+// photos ticked for the zip; and what the button takes when nothing is ticked
+let chosen = new Set();
+let surest = [];
 const KIND = { album: 'อัลบั้ม: ', post: 'โพสต์: ', fb: '', upload: '' };
 const monthName = (key) => (key ? new Date(`${key}-01T00:00:00`).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) : 'ไม่ทราบวันที่');
 function renderResults(rows) {
   found = rows;
+  chosen = new Set();
+  $('zip-note').textContent = '';
   const option = (value, textContent) => el('option', { value, textContent });
   $('rf-group').replaceChildren(option('', `ทุกที่มา (${rows.length})`),
     ...groupCounts(rows).map((g) => option(g.key, `${KIND[g.kind]}${g.label} (${g.photos})`)));
@@ -182,8 +187,16 @@ function showResults(first = false) {
       if (!(await notMe(r))) no.disabled = false;
     };
     fig.querySelector('.tools').prepend(no);
+    const box = el('input', { type: 'checkbox', checked: chosen.has(r.photo_id) });
+    box.onchange = () => {
+      chosen[box.checked ? 'add' : 'delete'](r.photo_id);
+      zipLabel();
+    };
+    fig.querySelector('figcaption').before(el('label', { className: 'pick take' }, box, 'เลือกไว้ดาวน์โหลด'));
     return fig;
   };
+  surest = sure;
+  zipLabel();
   $('results').hidden = false;
   $('memories-open').hidden = !found.length;
   $('loose-hint').hidden = searchedAt === 'loose' || found.filter((r) => r.sure).length >= 3;
@@ -198,6 +211,37 @@ function showResults(first = false) {
   $('rf-count').textContent = rows.length === found.length ? '' : `แสดง ${rows.length} จาก ${found.length} รูป`;
 }
 $('rf-group').onchange = $('rf-month').onchange = () => showResults();
+
+const toZip = () => (chosen.size ? found.filter((r) => chosen.has(r.photo_id)) : surest);
+function zipLabel() {
+  const n = toZip().length;
+  $('zip-go').hidden = !n;
+  $('zip-go').textContent = chosen.size ? `ดาวน์โหลดที่เลือก ${n} รูป (.zip)` : `ดาวน์โหลดทั้งหมด ${n} รูป (.zip)`;
+}
+$('zip-go').onclick = async () => {
+  const rows = toZip();
+  const files = [];
+  $('zip-go').disabled = true;
+  for (const [i, r] of rows.entries()) {
+    $('zip-note').textContent = `กำลังรวมรูป ${i + 1}/${rows.length}…`;
+    try {
+      const res = await fetch(thumbUrl(r.thumb_path));
+      if (!res.ok) throw new Error(res.status);
+      const name = `findmypic-${String(i + 1).padStart(3, '0')}-${r.name}`.replace(/\.jpe?g$/i, '').replace(/[\\/:*?"<>|\s]+/g, '-');
+      files.push({ name: `${name}.jpg`, bytes: new Uint8Array(await res.arrayBuffer()) });
+    } catch (error) {
+      console.error(r.photo_id, error.message);
+    }
+  }
+  if (files.length) {
+    const url = URL.createObjectURL(new Blob(zip(files), { type: 'application/zip' }));
+    el('a', { href: url, download: 'findmypic-photos.zip' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  const lost = rows.length - files.length;
+  $('zip-note').textContent = files.length ? `บันทึกแล้ว ${files.length} รูป${lost ? ` · โหลดไม่ได้ ${lost} รูป` : ''}` : 'โหลดรูปไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่';
+  $('zip-go').disabled = false;
+};
 
 // --- who is searching ---
 let canSearch = false;
@@ -708,9 +752,18 @@ function renderLibrary() {
     const album = g.link?.startsWith('https://www.facebook.com/')
       ? el('a', { href: g.link, textContent: `${g.album} ↗`, target: '_blank', rel: 'noopener' })
       : el('span', { textContent: g.album });
-    return [el('section', {},
-      el('div', { className: 'day-head' }, el('h3', { textContent: title }), album, el('span', { textContent: `${g.photos.length} รูป` })),
-      grid(shown))];
+    const head = el('div', { className: 'day-head' }, el('h3', { textContent: title }), album, el('span', { textContent: `${g.photos.length} รูป` }));
+    // hidden photos are brought back one at a time, so there is nothing to tick there
+    if ($('view').value !== 'hidden') {
+      const all = g.photos.every((p) => picked.has(p.id));
+      const pickAll = el('button', { className: 'button small', type: 'button', textContent: all ? 'ยกเลิกทั้งหมวด' : `เลือกทั้งหมวด (${g.photos.length})` });
+      pickAll.onclick = () => {
+        for (const p of g.photos) picked[all ? 'delete' : 'add'](p.id);
+        renderLibrary();
+      };
+      head.append(pickAll);
+    }
+    return [el('section', {}, head, grid(shown))];
   })));
   renderSelection();
 }
@@ -733,7 +786,10 @@ $('remove-selected').onclick = async () => {
   if (!confirm(`ลบ ${chosen.length} รูปออกจากผลค้นหา? รูปที่อัปโหลดเองจะถูกลบถาวร`)) return;
   $('remove-selected').disabled = true;
   try {
-    for (const photo of chosen) await removePhoto(photo);
+    for (const [i, photo] of chosen.entries()) {
+      $('remove-selected').textContent = `กำลังลบ ${i + 1}/${chosen.length}…`;
+      await removePhoto(photo);
+    }
   } catch (error) {
     alert(`ลบได้ไม่ครบ: ${error.message}`);
   }
