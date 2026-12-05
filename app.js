@@ -98,8 +98,9 @@ async function loadUsers() {
   if (!s) return;
   const n = (x) => Number(x).toLocaleString('th-TH');
   const mine = s.mine ? `คุณเป็นบัญชีที่ ${n(s.mine)}` : '';
-  $('users-line').textContent = [`ผู้ใช้ที่เคยเข้าสู่ระบบ ${n(s.users)} บัญชี`, mine].filter(Boolean).join(' · ');
-  $('users-line').hidden = false;
+  $('stat-users').textContent = n(s.users);
+  $('users-line').textContent = mine;
+  $('users-line').hidden = !mine;
   $('me-rank').textContent = mine && `${mine} จาก ${n(s.users)}`;
 }
 
