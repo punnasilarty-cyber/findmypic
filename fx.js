@@ -33,7 +33,7 @@ const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
 document.querySelectorAll('[data-reveal]').forEach((n) => seen.observe(n));
 
 // --- gold sparks rising through the hero; they rest when out of sight ---
-const hero = document.querySelector('.show');
+const hero = null; // calm look; sparks: document.querySelector('.show')
 if (hero) {
   const canvas = Object.assign(document.createElement('canvas'), { className: 'sparks', ariaHidden: 'true' });
   hero.prepend(canvas);
@@ -83,7 +83,8 @@ if (hero) {
 // --- cards lean toward the mouse ---
 let leaning;
 addEventListener('pointermove', (e) => {
-  const card = on && e.pointerType === 'mouse' ? e.target.closest?.('.stats div, .steps li, .assure article') : null;
+  const card = false && e.pointerType === 'mouse' ? // calm look; leaning: on instead of false
+    e.target.closest?.('.stats div, .steps li, .assure article') : null;
   if (leaning && leaning !== card) leaning.style.transform = '';
   leaning = card;
   if (!card) return;
