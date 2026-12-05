@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=c1b94306">
+  <link rel="stylesheet" href="style.css?v=0511258d">
 </head>
 <body>
   <div id="boot">
@@ -38,7 +38,7 @@
   <header class="top">
     <a class="brand" href="#/">
       <span class="mark" aria-hidden="true"><svg><use href="#i-face"/></svg></span>
-      <span><b>FindMyPic</b><small id="school"></small></span>
+      <span><b>FindMyPic <i class="beta">BETA</i></b><small id="school"></small></span>
     </a>
     <nav class="menu" aria-label="เมนูหลัก">
       <a href="#/" data-route=""><svg aria-hidden="true"><use href="#i-home"/></svg>หน้าหลัก</a>
@@ -107,6 +107,7 @@
         <div><dt>ใบหน้าที่ค้นหาได้</dt><dd id="stat-faces">–</dd></div>
         <div><dt>โพสต์ล่าสุดในคลัง</dt><dd id="stat-updated">–</dd></div>
       </dl>
+      <p class="users" id="users-line" role="status" hidden></p>
     </section>
 
     <!-- วิธีใช้ ข้อมูลของคุณ และคำถามที่พบบ่อย -->
@@ -178,7 +179,7 @@
         <div id="finder-body" hidden>
           <div class="me-bar">
             <span class="avatar" id="me-avatar" aria-hidden="true"></span>
-            <span class="me-name"><b id="me-email"></b><small>ค้นได้ชั่วโมงละ 30 ครั้ง</small></span>
+            <span class="me-name"><b id="me-email"></b><small id="me-rank"></small><small>ค้นได้ชั่วโมงละ 30 ครั้ง</small></span>
             <button type="button" class="button small" id="me-logout">ออกจากระบบ</button>
           </div>
           <label class="drop" id="drop">
@@ -519,7 +520,7 @@
       <p>จัดทำโดย Punnasin Namwat · <a href="privacy.html">ความเป็นส่วนตัว</a></p>
       <p><button type="button" class="button small" id="install" hidden>ติดตั้งเป็นแอปบนเครื่องนี้</button></p>
       <p id="install-ios" hidden>ติดตั้งบน iPhone: กดปุ่มแชร์ใน Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"</p>
-      <p class="draft">ฉบับทดลอง อยู่ระหว่างรอโรงเรียนตรวจสอบก่อนเปิดใช้จริง</p>
+      <p class="draft">เว็บไซต์นี้ยังเป็นรุ่นเบต้า (Beta) ฉบับทดลอง อยู่ระหว่างรอโรงเรียนตรวจสอบก่อนเปิดใช้จริง</p>
     </div>
   </footer>
 
@@ -527,6 +528,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=77d1f128"></script>
-  <script type="module" src="app.js?v=133b575d"></script>
+  <script type="module" src="app.js?v=2dcd5386"></script>
 </body>
 </html>

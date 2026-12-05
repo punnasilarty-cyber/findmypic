@@ -91,6 +91,18 @@ async function loadStats() {
   $('fresh').textContent = `คลังรูปอัปเดตถึงโพสต์วันที่ ${new Date(latest).toLocaleDateString('th-TH', { dateStyle: 'long' })} · ${Number(s.photos).toLocaleString('th-TH')} รูป`;
 }
 
+// accounts that have signed in, and which one this visitor is
+async function loadUsers() {
+  const { data } = await sb.rpc('user_stats');
+  const s = data?.[0];
+  if (!s) return;
+  const n = (x) => Number(x).toLocaleString('th-TH');
+  const mine = s.mine ? `คุณเป็นบัญชีที่ ${n(s.mine)}` : '';
+  $('users-line').textContent = [`ผู้ใช้ที่เคยเข้าสู่ระบบ ${n(s.users)} บัญชี`, mine].filter(Boolean).join(' · ');
+  $('users-line').hidden = false;
+  $('me-rank').textContent = mine && `${mine} จาก ${n(s.users)}`;
+}
+
 // --- face reading ---
 // progress for the loading screen (boot.js)
 const boot = (percent, text) => dispatchEvent(new CustomEvent('findmypic-boot', { detail: { percent, text } }));
@@ -658,6 +670,7 @@ sb.auth.onAuthStateChange((event, session) => {
   setTimeout(() => {
     refreshAdmin(session).catch((error) => ($('role').textContent = error.message));
     refreshSearcher(session).catch(console.error);
+    loadUsers().catch(console.error);
   });
 });
 
