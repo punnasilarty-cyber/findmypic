@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pagePhotos, pickImage, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js';
+import { pagePhotos, pickImage, checkToken, explain, pageAlbums, missing, countPhotos, resume } from './fb.js';
 
 const img = (width) => ({ width, height: width / 2, source: `s${width}` });
 const reply = (body) => async () => ({ json: async () => body });
@@ -94,4 +94,25 @@ test('counts every photo once across uploads and posts, asking for ids only, and
   assert.ok(urls.every((u) => u.includes('limit=100') && !u.includes('images')));
   assert.equal(await countPhotos('t', () => false, graph), 1);
   await assert.rejects(countPhotos('t', () => {}, async () => ({ json: async () => ({ error: { message: 'bad token' } }) })), /bad token/);
+});
+
+test('an import carries on from the remembered result page, then looks at the top', async () => {
+  const pic = (id) => ({ id, images: [img(720)] });
+  const next = 'https://graph.facebook.com/me/photos?after=A&access_token=old';
+  const urls = [];
+  const graph = async (url) => {
+    urls.push(url);
+    const body = url.includes('after=A') ? { data: [pic('3')] } : { data: [pic('9'), pic('2')], paging: { next } };
+    return { json: async () => body };
+  };
+  const [, , third] = await all(pagePhotos('old', graph, 'uploaded'));
+  assert.equal(third.at.url, 'https://graph.facebook.com/me/photos?after=A');
+  urls.length = 0;
+  const got = await all(resume('new', graph, 'uploaded', { at: third.at }, new Map([['fb:2', {}]]), 1));
+  assert.ok(urls[0].includes('after=A') && urls[0].endsWith('access_token=new'));
+  assert.deepEqual(got.map((p) => [p.id, p.at === null]), [['fb:3', false], ['fb:9', true]]);
+  // finished before: only the newest photos are asked for
+  urls.length = 0;
+  assert.deepEqual((await all(resume('new', graph, 'uploaded', { done: true }, new Map([['fb:2', {}]]), 1))).map((p) => p.id), ['fb:9']);
+  assert.equal(urls.length, 1);
 });

@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
-import { pagePhotos, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js?v=d100368b';
+import { resume, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js?v=1b4ccc0d';
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip, readPages } from './library.js?v=55f39769';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
@@ -905,7 +905,7 @@ const addPhoto = async (meta, image) => savePhoto(meta, await readPhoto(image));
 
 function busy(on) {
   $('files').disabled = on || !ready || !isStaff;
-  $('check-button').disabled = $('token').disabled = $('fb-source').disabled = on;
+  $('check-button').disabled = $('token').disabled = $('fb-source').disabled = $('sync-fresh').disabled = on;
   $('sync-button').disabled = on || !ready || !isStaff || !fbToken;
 }
 
@@ -940,6 +940,7 @@ $('token-keep').onchange = () => {
   else if (!$('token-keep').checked) localStorage.removeItem(TOKEN_KEY);
 };
 let stopSync = false;
+let fbPage = null;
 const PILL = { idle: 'ยังไม่เชื่อมต่อ', checking: 'กำลังตรวจ…', ok: 'เชื่อมต่อสำเร็จ', fail: 'เชื่อมต่อไม่สำเร็จ', expired: 'หมดอายุ' };
 function fbState(state, message = '') {
   $('sync').dataset.state = state;
@@ -1047,6 +1048,7 @@ $('sync').onsubmit = async (e) => {
   try {
     const page = await checkToken(token);
     fbToken = token;
+    fbPage = page.id;
     saveToken();
     $('token').value = '';
     $('token').placeholder = 'เชื่อมต่อแล้ว วางโทเคนใหม่เพื่อเปลี่ยน';
@@ -1075,14 +1077,23 @@ $('sync-button').onclick = async () => {
   Object.assign($('sync-stop'), { hidden: false, disabled: false });
   $('fb-count').hidden = false;
   const known = new Map(library.map((p) => [p.id, p]));
-  const n = { seen: 0, added: 0, skipped: 0, failed: 0 };
+  // how far the last import got, per Page and source, on this device
+  const from = $('fb-source').value;
+  const markKey = `findmypic-sync:${fbPage}:${from}`;
+  const remembers = ['all', 'uploaded', 'posts'].includes(from);
+  if ($('sync-fresh').checked) localStorage.removeItem(markKey);
+  $('sync-fresh').checked = false;
+  const mark = remembers ? JSON.parse(localStorage.getItem(markKey)) : null;
+  const how = mark?.done ? ' · ดูเฉพาะรูปใหม่' : mark ? ' · ต่อจากครั้งก่อน' : '';
+  const n = { seen: 0, added: 0, skipped: 0, failed: 0, ...mark?.n };
+  let page = null;
   let filled = 0;
   let stopped = '';
   const show = () => Object.entries(n).forEach(([key, v]) => ($(`fb-${key}`).textContent = v));
   show();
   $('sync-status').textContent = 'กำลังเตรียมตัวอ่านใบหน้า…';
   const reader = (await useGpu()) ? 'การ์ดจอช่วย' : 'CPU';
-  $('sync-status').textContent = 'กำลังขอรายการรูปจากเพจ…';
+  $('sync-status').textContent = `กำลังขอรายการรูปจากเพจ…${how}`;
   let message;
   const saving = new Set();
   let begun = 0;
@@ -1100,8 +1111,15 @@ $('sync-button').onclick = async () => {
   };
   try {
     // shortcut: 3 downloads and 2 saves at a time; raise them only if the network is what waits
-    for await (const { item, value, error: lost } of ahead(pagePhotos(fbToken, fetch, $('fb-source').value), 3, download)) {
+    for await (const { item, value, error: lost } of ahead(resume(fbToken, fetch, from, mark, known), 3, download)) {
       if (stopSync) break;
+      // the look at the newest photos passes many already here: do not count those again
+      if (item.at === null && known.has(item.id)) continue;
+      // remember the result page before this one: its photos may still be saving
+      if (item.at && item.at.url !== page?.at.url) {
+        if (page) localStorage.setItem(markKey, JSON.stringify(page));
+        page = { at: item.at, n: { ...n } };
+      }
       n.seen++;
       const old = known.get(item.id);
       if (old) {
@@ -1113,16 +1131,21 @@ $('sync-button').onclick = async () => {
         }
       }
       else {
+        // an unfinished run over the newest photos must not count as "up to date"
+        if (item.at === null) localStorage.removeItem(markKey);
         // checked before the first new photo and every few after it
         if (begun++ % SPACE_EVERY === 0 && (stopped = await noRoom())) break;
         const pace = read ? ` · รูปละ ${((performance.now() - since) / 1000 / read).toFixed(1)} วินาที` : '';
-        $('sync-status').textContent = `กำลังอ่านรูป ${item.album ? `จาก${item.bigger ? '' : 'อัลบั้ม '}${item.album}` : item.name} (${item.name})… · ${reader}${pace}`;
+        $('sync-status').textContent = `กำลังอ่านรูป ${item.album ? `จาก${item.bigger ? '' : 'อัลบั้ม '}${item.album}` : item.name} (${item.name})… · ${reader}${pace}${how}`;
         try {
           if (lost) throw lost;
           const photo = await readPhoto(value);
           read++;
           const job = savePhoto(item, photo)
-            .then(() => n.added++, (error) => fail(item, error))
+            .then(() => {
+                n.added++;
+                known.set(item.id, { post_link: item.postLink });
+              }, (error) => fail(item, error))
             .finally(() => {
               saving.delete(job);
               show();
@@ -1136,6 +1159,7 @@ $('sync-button').onclick = async () => {
       show();
     }
     await Promise.all(saving);
+    if (remembers && !stopped && !stopSync) localStorage.setItem(markKey, JSON.stringify({ done: true }));
     message = `${stopped ? `หยุดเพราะ${stopped}` : stopSync ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${filled ? ` · เติมข้อมูลโพสต์ให้รูปเดิม ${filled} รูป` : ''}`;
   } catch (error) {
     // photos already read are still being saved: let them finish before counting
@@ -1143,6 +1167,8 @@ $('sync-button').onclick = async () => {
     const why = explain(error);
     fbState(why.state, why.text);
     if (error.code === 190) disconnect();
+    // Facebook no longer accepts the remembered position: start over next time
+    if (error.code === 100) localStorage.removeItem(markKey);
     message = `ดึงรูปไม่จบ: ${why.text} (เพิ่มไปแล้ว ${n.added} รูป)`;
   }
   $('sync-status').textContent = message;

@@ -66,10 +66,18 @@ export async function checkToken(token, get = fetch) {
 export const NEEDS = ['pages_show_list', 'pages_read_engagement'];
 export const missing = (scopes) => (scopes ? NEEDS.filter((s) => !scopes.includes(s)) : []);
 
+// a result page without its token, safe to remember between visits
+function bare(url) {
+  const u = new URL(url);
+  u.searchParams.delete('access_token');
+  return u.href;
+}
+
 // follow Graph paging; the token travels with the URL, so never follow anywhere but Graph
-async function* pages(url, get) {
+async function* pages(url, get, onPage) {
   while (url) {
     if (!url.startsWith(GRAPH)) throw new Error('ลิงก์หน้าถัดไปไม่ใช่ของ Facebook');
+    onPage?.(url);
     const body = await (await get(url)).json();
     if (body.error) throw graphError(body.error);
     yield* body.data ?? [];
@@ -91,12 +99,13 @@ const storyLink = (id) => (/^\d+_\d+$/.test(id ?? '') ? `https://www.facebook.co
 
 // from: 'all' = albums and posts together, 'uploaded' = every photo the Page uploaded,
 // 'posts' = pictures in the Page's posts (shared ones too), anything else = one album id
-export async function* pagePhotos(token, get = fetch, from = 'all') {
+// start = the `at` of an earlier photo, to carry on from its result page
+export async function* pagePhotos(token, get = fetch, from = 'all', start = null) {
   const key = `access_token=${encodeURIComponent(token)}`;
   if (from === 'all') {
     const seen = new Set();
-    for (const part of ['uploaded', 'posts']) {
-      for await (const item of pagePhotos(token, get, part)) {
+    for (const part of start?.part === 'posts' ? ['posts'] : ['uploaded', 'posts']) {
+      for await (const item of pagePhotos(token, get, part, start?.part === part ? start : null)) {
         if (seen.has(item.id)) continue;
         seen.add(item.id);
         yield item;
@@ -104,9 +113,11 @@ export async function* pagePhotos(token, get = fetch, from = 'all') {
     }
     return;
   }
-  if (from === 'posts') return yield* postPhotos(token, get);
+  if (from === 'posts') return yield* postPhotos(token, get, start);
   const path = from === 'uploaded' ? 'me/photos?type=uploaded&' : `${encodeURIComponent(from)}/photos?`;
-  for await (const p of pages(`${GRAPH}${path}${PHOTO_FIELDS}&${key}`, get)) {
+  const first = start ? `${start.url}&${key}` : `${GRAPH}${path}${PHOTO_FIELDS}&${key}`;
+  let here;
+  for await (const p of pages(first, get, (url) => (here = url))) {
     const source = pickImage(p.images ?? []);
     if (!source) continue;
     yield {
@@ -119,6 +130,8 @@ export async function* pagePhotos(token, get = fetch, from = 'all') {
       postText: text(p.name),
       taken: p.created_time ?? null,
       source,
+      // single albums are short and are always walked whole
+      ...(from === 'uploaded' && { at: { part: from, url: bare(here) } }),
     };
   }
 }
@@ -157,10 +170,12 @@ export async function countPhotos(token, onId, get = fetch) {
   return seen.size;
 }
 
-async function* postPhotos(token, get) {
+async function* postPhotos(token, get, start) {
   const key = `access_token=${encodeURIComponent(token)}`;
   const seen = new Set();
-  for await (const post of pages(`${GRAPH}me/posts?${POST_FIELDS}&${key}`, get)) {
+  const first = start ? `${start.url}&${key}` : `${GRAPH}me/posts?${POST_FIELDS}&${key}`;
+  let here;
+  for await (const post of pages(first, get, (url) => (here = url))) {
     const postLink = onFacebook(post.permalink_url);
     for (const a of post.attachments?.data ?? []) {
       for (const pic of [a, ...(a.subattachments?.data ?? [])]) {
@@ -179,6 +194,7 @@ async function* postPhotos(token, get) {
           postText: text(post.message),
           taken: post.created_time ?? null,
           source: small,
+          at: { part: 'posts', url: bare(here) },
           // posts carry a ~720 px preview; ask for the full photo only when it is really imported
           bigger: async () => {
             const body = await (await get(`${GRAPH}${encodeURIComponent(photoId)}?fields=images&${key}`)).json();
@@ -188,4 +204,31 @@ async function* postPhotos(token, get) {
       }
     }
   }
+}
+
+// Only what was posted since the last import: both lists run newest first, so each is left
+// once a long run of photos is already in the library.
+// shortcut: a photo added to an old album behind that run is missed; the full import finds it.
+export async function* recent(walk, known, enough = 200, parts = ['uploaded', 'posts']) {
+  const seen = new Set();
+  for (const part of parts) {
+    let old = 0;
+    for await (const item of walk(part)) {
+      old = known.has(item.id) ? old + 1 : 0;
+      if (old >= enough) break;
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      yield item;
+    }
+  }
+}
+
+// What an import walks, given what is remembered from last time:
+// nothing = everything; { at } = the rest from there, then what is new; { done } = only what is new.
+// New photos come with at: null.
+export async function* resume(token, get, from, mark, known, enough = 200) {
+  if (!mark?.done) yield* pagePhotos(token, get, from, mark?.at);
+  if (!mark) return;
+  const parts = from === 'all' ? ['uploaded', 'posts'] : [from];
+  for await (const item of recent((part) => pagePhotos(token, get, part), known, enough, parts)) yield { ...item, at: null };
 }
