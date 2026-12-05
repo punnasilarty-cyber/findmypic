@@ -424,7 +424,7 @@ function showPhoto(i) {
   $('viewer-img').src = thumbUrl(r.thumb_path);
   $('viewer-img').alt = r.name;
   if (r.box) placeRing($('viewer-box'), r.box);
-  $('viewer-box').hidden = !r.box || $('viewer-ring').getAttribute('aria-pressed') !== 'true';
+  $('viewer-box').hidden = !r.box || !ringsOn;
   $('viewer-count').textContent = `รูป ${at + 1} จาก ${viewing.length}`;
   $('viewer-prev').disabled = at === 0;
   $('viewer-next').disabled = at === viewing.length - 1;
@@ -446,10 +446,18 @@ $('viewer-remove').onclick = () => askRemoval(viewing[at].photo_id, $('viewer-re
 $('viewer-prev').onclick = () => showPhoto(at - 1);
 $('viewer-next').onclick = () => showPhoto(at + 1);
 $('viewer-close').onclick = () => $('viewer').close();
-$('viewer-ring').onclick = () => {
-  const on = $('viewer-ring').getAttribute('aria-pressed') !== 'true';
-  $('viewer-ring').setAttribute('aria-pressed', on);
-  $('viewer-box').hidden = !on || !viewing[at]?.box;
+// one switch for the ring on the result cards and in the viewer, remembered on this device
+let ringsOn = localStorage.getItem('findmypic-rings') !== 'off';
+function showRings() {
+  $('rings').textContent = $('viewer-ring').textContent = `วงหน้า: ${ringsOn ? 'เปิด' : 'ปิด'}`;
+  $('results').classList.toggle('no-rings', !ringsOn);
+  $('viewer-box').hidden = !ringsOn || !viewing[at]?.box;
+}
+showRings();
+$('rings').onclick = $('viewer-ring').onclick = () => {
+  ringsOn = !ringsOn;
+  localStorage.setItem('findmypic-rings', ringsOn ? 'on' : 'off');
+  showRings();
 };
 // --- zoom: buttons, wheel, pinch, double tap; drag to move once zoomed ---
 let view = { s: 1, x: 0, y: 0 };

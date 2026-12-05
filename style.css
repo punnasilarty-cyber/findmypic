@@ -648,7 +648,7 @@ html.booting body > :not(#boot) *, html.booting body > :not(#boot) *::before, ht
 .viewer-count { flex: 1; font-size: 14px; color: #c9c9ce; font-variant-numeric: tabular-nums; }
 .photo-viewer .button { background: #2b2b31; border-color: #3a3a42; color: #fff; }
 .photo-viewer .button:hover { background: #3a3a42; }
-.photo-viewer .button[aria-pressed='true'], :root[data-theme='dark'] .photo-viewer .button[aria-pressed='true']:hover:not(:disabled), :root[data-theme='dark'] .photo-viewer .button[aria-pressed='true'] { background: var(--yellow); border-color: var(--yellow-deep); color: var(--black); }
+#results.no-rings .ring { display: none; }
 .viewer-stage { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; min-height: 0; padding: 0 8px; touch-action: none; overflow: hidden; }
 .viewer-stage .viewer-nav { position: relative; z-index: 1; }
 .viewer-stage.zoomed .viewer-photo { cursor: grab; }
