@@ -17,6 +17,21 @@ export function pickImage(images, want = 1600) {
 
 const onFacebook = (url) => (url?.startsWith('https://www.facebook.com/') ? url : null);
 
+// Graph hands out old address shapes. A browser redirects them, but the Facebook app on a phone
+// takes the link first and may go nowhere, so use today's shapes. Anything not on Facebook is dropped.
+export function facebookLink(href) {
+  if (!onFacebook(href)) return null;
+  const { pathname, searchParams: q } = new URL(href);
+  const site = 'https://www.facebook.com';
+  const story = pathname.match(/^\/(\d+)_(\d+)$/);
+  if (story) return `${site}/${story[1]}/posts/${story[2]}`;
+  const id = /^\d+$/.test(q.get('fbid') ?? '') ? q.get('fbid') : null;
+  const set = /^a\.\d+$/.test(q.get('set') ?? '') ? `&set=${q.get('set')}` : '';
+  if (id && pathname === '/photo.php') return `${site}/photo/?fbid=${id}${set}`;
+  if (id && pathname === '/album.php') return `${site}/media/set/?set=a.${id}&type=3`;
+  return href;
+}
+
 // what a Graph error means for the person holding the token
 const graphError = (e) => Object.assign(new Error(e.message), { code: e.code, subcode: e.error_subcode });
 export function explain(error) {

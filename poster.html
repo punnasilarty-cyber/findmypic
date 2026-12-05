@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=830">
   <title>โปสเตอร์ QR — FindMyPic</title>
   <link rel="icon" href="logo-cut.png">
   <style>
@@ -11,6 +11,7 @@
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { margin: 0; background: #77756d; color: #16161a; font: 16px/1.5 'Leelawadee UI', Tahoma, sans-serif; text-align: center; }
     .how { margin: 12px; color: #fff; }
+    #save { margin-top: 16px; padding: 14px 28px; border: 0; border-radius: 12px; background: #f7c600; color: #16161a; font: 700 24px/1.3 inherit; font-family: inherit; cursor: pointer; }
     main { width: 210mm; height: 297mm; margin: 0 auto 12px; background: #fff; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
     header { width: 100%; background: #f7c600; padding: 12mm 14mm 10mm; border-bottom: 3mm solid #16161a; }
     header img { width: 30mm; height: 30mm; }
@@ -24,11 +25,12 @@
     li::before { content: counter(step); display: block; width: 11mm; height: 11mm; margin: 0 auto 2mm; border-radius: 50%; background: #f7c600; font-weight: 700; font-size: 16pt; line-height: 11mm; }
     footer { margin-top: auto; width: 100%; background: #16161a; color: #fff; padding: 5mm 12mm; font-size: 11pt; }
     footer p { margin: 0; }
-    @media print { body { background: #fff; } .how { display: none; } main { margin: 0; } }
+    @media print { body { background: #fff; } .how, #save { display: none; } main { margin: 0; } }
   </style>
 </head>
 <body>
-  <p class="how">กด Ctrl + P เพื่อพิมพ์ เลือกกระดาษ A4 ขอบ "ไม่มี"</p>
+  <button type="button" id="save">ดาวน์โหลดโปสเตอร์ (PNG)</button>
+  <p class="how">หรือกด Ctrl + P เพื่อพิมพ์ เลือกกระดาษ A4 ขอบ "ไม่มี"</p>
   <main>
     <header>
       <img src="logo-cut.png" alt="">
@@ -48,5 +50,6 @@
       <p>ฉบับทดลอง อยู่ระหว่างรอโรงเรียนตรวจสอบ</p>
     </footer>
   </main>
+  <script type="module" src="poster.js"></script>
 </body>
 </html>

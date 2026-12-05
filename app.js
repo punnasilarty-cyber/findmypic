@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
-import { resume, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js?v=1b4ccc0d';
+import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink } from './fb.js?v=8825106e';
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip, readPages } from './library.js?v=55f39769';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
@@ -117,7 +117,7 @@ function placeRing(ring, box, pad = 0.25) {
 }
 function figure(photo, hit) {
   const src = thumbUrl(photo.thumb_path);
-  const link = el('a', { href: photo.fb_link ?? src, target: '_blank', rel: 'noopener' },
+  const link = el('a', { href: facebookLink(photo.fb_link) ?? src, target: '_blank', rel: 'noopener' },
     el('img', { src, alt: photo.name, loading: 'lazy' }));
   if (hit?.box) {
     // the card crops the photo to 4:3, so the ring waits for the photo's real shape
@@ -139,14 +139,13 @@ async function askRemoval(photoId, button) {
 
 // where a photo came from: the post and what it said, the album, and the photo itself on Facebook
 function source(r) {
-  const fb = (href) => (href?.startsWith('https://www.facebook.com/') ? href : null);
-  const outside = (href, textContent) => el('a', { href, textContent, target: '_blank', rel: 'noopener' });
+  const outside = (href, textContent) => el('a', { href: facebookLink(href), textContent, target: '_blank', rel: 'noopener' });
   const rows = [];
   if (r.taken_at) rows.push(el('p', { textContent: `โพสต์เมื่อ ${new Date(r.taken_at).toLocaleDateString('th-TH', { dateStyle: 'long' })}` }));
   if (r.post_text) rows.push(el('blockquote', { textContent: r.post_text, title: r.post_text }));
-  if (fb(r.post_link)) rows.push(outside(r.post_link, 'เปิดโพสต์ที่มีรูปนี้ ↗'));
-  if (r.album) rows.push(el('p', {}, 'อัลบั้ม: ', fb(r.album_link) ? outside(r.album_link, r.album) : r.album));
-  rows.push(fb(r.fb_link) ? outside(r.fb_link, 'เปิดรูปนี้ใน Facebook ↗') : el('p', { textContent: 'รูปที่โรงเรียนอัปโหลดเอง' }));
+  if (facebookLink(r.post_link)) rows.push(outside(r.post_link, 'เปิดโพสต์ที่มีรูปนี้ ↗'));
+  if (r.album) rows.push(el('p', {}, 'อัลบั้ม: ', facebookLink(r.album_link) ? outside(r.album_link, r.album) : r.album));
+  rows.push(facebookLink(r.fb_link) ? outside(r.fb_link, 'เปิดรูปนี้ใน Facebook ↗') : el('p', { textContent: 'รูปที่โรงเรียนอัปโหลดเอง' }));
   return el('div', { className: 'source' }, ...rows);
 }
 
@@ -769,7 +768,7 @@ async function loadOverview() {
   }));
   const top = groups.filter((g) => g.kind === 'album' || g.kind === 'post').slice(0, 8);
   $('top-groups').replaceChildren(...(!libraryOk ? [] : top.length ? top.map((g) => el('li', {},
-    g.link ? el('a', { href: g.link, target: '_blank', rel: 'noopener', textContent: `${KIND[g.kind]}${g.label}` }) : el('span', { textContent: `${KIND[g.kind]}${g.label}` }),
+    facebookLink(g.link) ? el('a', { href: facebookLink(g.link), target: '_blank', rel: 'noopener', textContent: `${KIND[g.kind]}${g.label}` }) : el('span', { textContent: `${KIND[g.kind]}${g.label}` }),
     el('small', { textContent: `${g.photos.toLocaleString('th-TH')} รูป · ${g.faces.toLocaleString('th-TH')} ใบหน้า` })))
     : [el('li', { className: 'note', textContent: 'ยังไม่มีรูปจากอัลบั้มหรือโพสต์' })]));
   if (!libraryOk) $('kinds').replaceChildren();
@@ -829,12 +828,11 @@ function renderSelection() {
 // one photo in the library: the picture, one line about it, its links, and what can be done
 function libraryCard(photo) {
   const src = thumbUrl(photo.thumb_path);
-  const fb = (href) => (href?.startsWith('https://www.facebook.com/') ? href : null);
-  const outside = (href, textContent) => el('a', { href, textContent, target: '_blank', rel: 'noopener' });
+  const outside = (href, textContent) => el('a', { href: facebookLink(href), textContent, target: '_blank', rel: 'noopener' });
   const links = el('p', { className: 'links' });
-  if (fb(photo.post_link)) links.append(outside(photo.post_link, 'โพสต์ ↗'));
-  if (fb(photo.fb_link)) links.append(outside(photo.fb_link, 'รูป ↗'));
-  const open = el('a', { href: fb(photo.fb_link) ?? src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: photo.name, loading: 'lazy' }));
+  if (facebookLink(photo.post_link)) links.append(outside(photo.post_link, 'โพสต์ ↗'));
+  if (facebookLink(photo.fb_link)) links.append(outside(photo.fb_link, 'รูป ↗'));
+  const open = el('a', { href: facebookLink(photo.fb_link) ?? src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: photo.name, loading: 'lazy' }));
   const fig = el('figure', {},
     open,
     // a page photo is named by its date, which the section heading already says
@@ -887,8 +885,8 @@ function renderLibrary() {
     const shown = g.photos.slice(0, left);
     left -= shown.length;
     const title = g.day ? new Date(`${g.day}T00:00:00`).toLocaleDateString('th-TH', { dateStyle: 'long' }) : 'ไม่ทราบวันที่โพสต์';
-    const album = g.link?.startsWith('https://www.facebook.com/')
-      ? el('a', { href: g.link, textContent: `${g.album} ↗`, target: '_blank', rel: 'noopener' })
+    const album = facebookLink(g.link)
+      ? el('a', { href: facebookLink(g.link), textContent: `${g.album} ↗`, target: '_blank', rel: 'noopener' })
       : el('span', { textContent: g.album });
     const head = el('div', { className: 'day-head' }, el('h3', { textContent: title }), album, el('span', { textContent: `${g.photos.length} รูป` }));
     // hidden photos are brought back one at a time, so there is nothing to tick there
@@ -953,7 +951,7 @@ async function loadRequests() {
   $('req-badge').hidden = !rows.length;
   $('req-badge').textContent = rows.length;
   const card = (r, ...extra) => el('div', { className: 'item' },
-    el('a', { href: r.photos.fb_link ?? thumbUrl(r.photos.thumb_path), target: '_blank', rel: 'noopener' },
+    el('a', { href: facebookLink(r.photos.fb_link) ?? thumbUrl(r.photos.thumb_path), target: '_blank', rel: 'noopener' },
       el('img', { src: thumbUrl(r.photos.thumb_path), alt: r.photos.name })),
     el('div', { className: 'grow' },
       el('div', { textContent: r.reason || 'ไม่ได้ระบุเหตุผล' }),

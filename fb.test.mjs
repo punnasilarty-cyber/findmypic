@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pagePhotos, pickImage, checkToken, explain, pageAlbums, missing, countPhotos, resume } from './fb.js';
+import { pagePhotos, pickImage, checkToken, explain, pageAlbums, missing, countPhotos, resume, facebookLink } from './fb.js';
 
 const img = (width) => ({ width, height: width / 2, source: `s${width}` });
 const reply = (body) => async () => ({ json: async () => body });
@@ -115,4 +115,14 @@ test('an import carries on from the remembered result page, then looks at the to
   urls.length = 0;
   assert.deepEqual((await all(resume('new', graph, 'uploaded', { done: true }, new Map([['fb:2', {}]]), 1))).map((p) => p.id), ['fb:9']);
   assert.equal(urls.length, 1);
+});
+
+test('old Facebook address shapes become the ones a phone app understands', () => {
+  const f = 'https://www.facebook.com';
+  assert.equal(facebookLink(`${f}/110_185`), `${f}/110/posts/185`);
+  assert.equal(facebookLink(`${f}/photo.php?fbid=18&set=a.75&type=3`), `${f}/photo/?fbid=18&set=a.75`);
+  assert.equal(facebookLink(`${f}/album.php?fbid=75&id=18&aid=10`), `${f}/media/set/?set=a.75&type=3`);
+  assert.equal(facebookLink(`${f}/110/posts/185`), `${f}/110/posts/185`);
+  assert.equal(facebookLink('https://evil.example/110_185'), null);
+  assert.equal(facebookLink(null), null);
 });
