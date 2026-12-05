@@ -1046,3 +1046,9 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 .load-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-color: #e0523f; }
 .load-error[hidden] { display: none; }
 .load-error p { margin: 0; font-weight: 700; }
+
+/* on black, yellow is for what to press; the rest of it is turned down */
+:root[data-theme='dark'] .top { border-bottom-width: 1px; }
+:root[data-theme='dark'] footer { border-top-width: 1px; }
+:root[data-theme='dark'] .finder { border-bottom: 0; }
+:root[data-theme='dark'] :is(.button.primary:not(:disabled), .upload input:not(:disabled) + span, .button.google:not(:disabled)) { box-shadow: 0 2px 0 var(--yellow-deep); }
