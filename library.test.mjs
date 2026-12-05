@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults } from './library.js';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, space } from './library.js';
 
 const photos = [
   { id: 'fb:1', name: 'กีฬาสี', hidden: false, indexed_at: '2026-01-01', faces: 5 },
@@ -72,4 +72,14 @@ test('in-app browsers, memories summary and feedback buckets', async () => {
   const b = feedbackBuckets([{ distance: 0.5 }, { distance: 0.82 }, { distance: 1.07 }, { distance: 1.4 }]);
   assert.equal(b.length, 10);
   assert.deepEqual([b[0].n, b[5].n, b[9].n], [2, 1, 1]);
+});
+
+test('space meters warn, stop at 90% and only estimate room from enough photos', () => {
+  const limits = { db: 1000, files: 1000 };
+  const low = space({ db_bytes: '100', file_bytes: 200, photos: 20 }, limits);
+  assert.deepEqual([low.db.level, low.files.level, low.full, low.room], ['ok', 'ok', false, 70]);
+  assert.equal(space({ db_bytes: 750, file_bytes: 0, photos: 0 }, limits).db.level, 'warn');
+  assert.equal(space({ db_bytes: 900, file_bytes: 0, photos: 0 }, limits).full, true);
+  assert.equal(space({ db_bytes: 0, file_bytes: 950, photos: 50 }, limits).room, 0);
+  assert.equal(space({ db_bytes: 0, file_bytes: 100, photos: 5 }, limits).room, null);
 });

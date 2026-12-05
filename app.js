@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces } from './face.js?v=86685642';
 import { pagePhotos, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js?v=d100368b';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets } from './library.js?v=7ebaa5d2';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes } from './library.js?v=a53adaba';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 
@@ -524,8 +524,42 @@ async function readAll(query) {
   }
 }
 
+// reads how full the project is, and shows whether Supabase answers at all. null = could not tell
+async function checkSpace() {
+  const started = performance.now();
+  const { data, error } = await sb.rpc('space_used');
+  const pill = $('space-pill');
+  if (error || !data?.[0]) {
+    $('space').dataset.level = 'off';
+    pill.textContent = 'เชื่อมต่อไม่ได้';
+    $('space-note').textContent = `อ่านพื้นที่จาก Supabase ไม่ได้ จึงยังไม่ให้เพิ่มรูป${error ? ` (${error.message})` : ''}`;
+    return null;
+  }
+  const s = space(data[0]);
+  const level = s.full ? 'full' : s.db.level === 'warn' || s.files.level === 'warn' ? 'warn' : 'ok';
+  $('space').dataset.level = level;
+  pill.textContent = `เชื่อมต่อ Supabase แล้ว · ${Math.round(performance.now() - started)} ms`;
+  for (const [key, m] of [['files', s.files], ['db', s.db]]) {
+    $(`space-${key}`).value = Math.min(1, m.share);
+    $(`space-${key}`).dataset.level = m.level;
+    $(`space-${key}-text`).textContent = `${megabytes(m.used)} จาก ${megabytes(m.limit)} (${Math.round(m.share * 100)}%)`;
+  }
+  $('space-note').textContent = s.full
+    ? 'พื้นที่ใกล้เต็ม ระบบหยุดรับรูปใหม่แล้ว ลบรูปที่ไม่ใช้ หรืออัปเกรดแพ็ก Supabase'
+    : [level === 'warn' ? 'พื้นที่เริ่มเหลือน้อย' : 'พื้นที่ยังพอ', s.room === null ? '' : `เพิ่มรูปได้อีกราว ${s.room.toLocaleString('th-TH')} รูป (ประมาณจากรูปที่มี)`].filter(Boolean).join(' · ');
+  return s;
+}
+// why no more photos may be added now, or '' when there is room
+async function noRoom() {
+  const s = await checkSpace();
+  if (!s) return 'เช็กพื้นที่ Supabase ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่';
+  return s.full ? 'พื้นที่ Supabase ใกล้เต็ม (เกิน 90%)' : '';
+}
+const SPACE_EVERY = 20; // photos between checks while adding
+$('space-check').onclick = () => checkSpace();
+
 async function loadAdmin() {
-  await Promise.all([loadLibrary(), loadRequests(), loadPeople(), loadAccess()]);
+  await Promise.all([loadLibrary(), loadRequests(), loadPeople(), loadAccess(), checkSpace()]);
   await loadOverview();
   $('loaded-at').textContent = `ข้อมูลเมื่อ ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
 }
@@ -927,6 +961,7 @@ $('sync-button').onclick = async () => {
   const known = new Map(library.map((p) => [p.id, p]));
   const n = { seen: 0, added: 0, skipped: 0, failed: 0 };
   let filled = 0;
+  let stopped = '';
   const show = () => Object.entries(n).forEach(([key, v]) => ($(`fb-${key}`).textContent = v));
   show();
   $('sync-status').textContent = 'กำลังขอรายการรูปจากเพจ…';
@@ -945,6 +980,8 @@ $('sync-button').onclick = async () => {
         }
       }
       else {
+        // checked before the first new photo and every few after it
+        if (n.added % SPACE_EVERY === 0 && (stopped = await noRoom())) break;
         $('sync-status').textContent = `กำลังอ่านรูป ${item.album ? `จาก${item.bigger ? '' : 'อัลบั้ม '}${item.album}` : item.name} (${item.name})…`;
         try {
           const res = await fetch(item.bigger ? await item.bigger().catch(() => item.source) : item.source);
@@ -958,7 +995,7 @@ $('sync-button').onclick = async () => {
       }
       show();
     }
-    message = `${stopSync ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${filled ? ` · เติมข้อมูลโพสต์ให้รูปเดิม ${filled} รูป` : ''}`;
+    message = `${stopped ? `หยุดเพราะ${stopped}` : stopSync ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${filled ? ` · เติมข้อมูลโพสต์ให้รูปเดิม ${filled} รูป` : ''}`;
   } catch (error) {
     const why = explain(error);
     fbState(why.state, why.text);
@@ -975,6 +1012,8 @@ $('files').onchange = async (e) => {
   const files = [...e.target.files];
   const known = new Set(library.map((p) => p.id));
   const failed = [];
+  let added = 0;
+  let stopped = '';
   busy(true);
   const bar = $('upload-progress');
   Object.assign(bar, { hidden: false, max: files.length, value: 0 });
@@ -983,6 +1022,8 @@ $('files').onchange = async (e) => {
     $('upload-status').textContent = `กำลังอ่านและอัปโหลดรูป ${i + 1}/${files.length}…`;
     const id = `file:${file.name}|${file.size}|${file.lastModified}`;
     if (known.has(id)) continue;
+    if (added % SPACE_EVERY === 0 && (stopped = await noRoom())) break;
+    added++;
     try {
       await addPhoto({ id, name: file.name, album: $('album-name').value.trim() || null }, file);
     } catch (error) {
@@ -993,7 +1034,7 @@ $('files').onchange = async (e) => {
   e.target.value = '';
   busy(false);
   bar.hidden = true;
-  $('upload-status').textContent = `เสร็จแล้ว ${files.length - failed.length}/${files.length} รูป (รูปที่เคยเพิ่มแล้วจะข้าม)${failed.length ? ` · อัปโหลดไม่ได้: ${failed.join(', ')}` : ''}`;
+  $('upload-status').textContent = stopped ? `หยุดอัปโหลด: ${stopped} (เพิ่มไปแล้ว ${added - failed.length} รูป)` : `เสร็จแล้ว ${files.length - failed.length}/${files.length} รูป (รูปที่เคยเพิ่มแล้วจะข้าม)${failed.length ? ` · อัปโหลดไม่ได้: ${failed.join(', ')}` : ''}`;
   await loadAdmin();
 };
 

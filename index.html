@@ -7,7 +7,7 @@
   <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
   <meta name="theme-color" content="#16161a">
   <link rel="icon" href="logo-cut.png">
-  <link rel="stylesheet" href="style.css?v=3340695a">
+  <link rel="stylesheet" href="style.css?v=abf7ef9c">
 </head>
 <body>
   <div id="boot">
@@ -249,6 +249,19 @@
           <div data-panel="add" hidden>
             <p class="safe"><span id="reader-note" role="status">กำลังโหลดตัวอ่านใบหน้า… ปุ่มดึงรูปและเลือกรูปจะกดได้เมื่อโหลดเสร็จ</span>
               <button type="button" class="button small" id="reload-reader" hidden>ลองโหลดใหม่</button></p>
+            <div class="card space" id="space" data-level="off">
+              <div class="card-head">
+                <h2>พื้นที่ Supabase</h2>
+                <span class="pill" id="space-pill" role="status">กำลังตรวจ…</span>
+              </div>
+              <label for="space-files">ไฟล์รูป <b id="space-files-text">–</b></label>
+              <progress id="space-files" max="1" value="0"></progress>
+              <label for="space-db">ฐานข้อมูล <b id="space-db-text">–</b></label>
+              <progress id="space-db" max="1" value="0"></progress>
+              <p class="note" id="space-note" role="status" aria-live="polite"></p>
+              <p class="note">ระบบหยุดรับรูปใหม่เองเมื่อใช้ถึง 90% · ตัวเลขเต็มตามแพ็กฟรี</p>
+              <button type="button" class="button small" id="space-check">ตรวจอีกครั้ง</button>
+            </div>
             <div class="cards">
               <form id="sync" class="card fb" data-state="idle">
                 <div class="fb-head">
@@ -423,6 +436,6 @@
 
   <script src="boot.js?v=427f79bf"></script>
   <script type="module" src="fx.js"></script>
-  <script type="module" src="app.js?v=c4c7ee50"></script>
+  <script type="module" src="app.js?v=ec015fee"></script>
 </body>
 </html>

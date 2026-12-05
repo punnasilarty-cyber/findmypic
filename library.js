@@ -124,3 +124,25 @@ export function feedbackBuckets(rows, from = 0.8, to = 1.3, step = 0.05) {
   for (const r of rows) (buckets.find((x) => r.distance < x.hi) ?? buckets.at(-1)).n++;
   return buckets;
 }
+
+// Supabase free plan: 500 MB of database, 1 GB of files. Change these when the plan changes.
+export const LIMITS = { db: 500 * 1024 ** 2, files: 1024 ** 3 };
+export const STOP_AT = 0.9; // imports stop here, so the site itself keeps working
+
+// row: { db_bytes, file_bytes, photos } from space_used()
+export function space(row, limits = LIMITS) {
+  const meter = (used, limit) => {
+    const share = used / limit;
+    return { used, limit, share, level: share >= STOP_AT ? 'full' : share >= 0.75 ? 'warn' : 'ok' };
+  };
+  const db = meter(Number(row.db_bytes), limits.db);
+  const files = meter(Number(row.file_bytes), limits.files);
+  const photos = Number(row.photos);
+  // how many more photos fit, from what the photos so far have taken; too few photos say nothing
+  const room = photos < 20 || !files.used
+    ? null
+    : Math.max(0, Math.floor((files.limit * STOP_AT - files.used) / (files.used / photos)));
+  return { db, files, room, full: db.level === 'full' || files.level === 'full' };
+}
+
+export const megabytes = (bytes) => `${(bytes / 1024 ** 2).toLocaleString('th-TH', { maximumFractionDigits: bytes < 1024 ** 3 / 10 ? 1 : 0 })} MB`;
