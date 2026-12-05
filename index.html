@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=80dc318c">
+  <link rel="stylesheet" href="style.css?v=3c14d417">
 </head>
 <body>
   <div id="boot">
@@ -495,6 +495,8 @@
   <dialog id="viewer" class="photo-viewer" aria-label="ดูรูป">
     <div class="viewer-bar">
       <span id="viewer-count" class="viewer-count"></span>
+      <button type="button" class="button small" id="viewer-out" aria-label="ซูมออก" title="ซูมออก">−</button>
+      <button type="button" class="button small" id="viewer-in" aria-label="ซูมเข้า" title="ซูมเข้า">+</button>
       <button type="button" class="button small" id="viewer-ring" aria-pressed="true">กรอบหน้าฉัน</button>
       <button type="button" class="button small" id="viewer-download">ดาวน์โหลด</button>
       <button type="button" class="button small" id="viewer-notme">ไม่ใช่รูปเรา</button>
@@ -503,7 +505,7 @@
     </div>
     <div class="viewer-stage" id="viewer-stage">
       <button type="button" class="viewer-nav" id="viewer-prev" aria-label="รูปก่อนหน้า">‹</button>
-      <figure class="viewer-photo"><img id="viewer-img" alt=""><span class="ring" id="viewer-box" hidden></span></figure>
+      <figure class="viewer-photo" id="viewer-photo"><img id="viewer-img" alt=""><span class="ring" id="viewer-box" hidden></span></figure>
       <button type="button" class="viewer-nav" id="viewer-next" aria-label="รูปถัดไป">›</button>
     </div>
     <div class="viewer-info" id="viewer-info"></div>
@@ -523,6 +525,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=77d1f128"></script>
-  <script type="module" src="app.js?v=c5a689f9"></script>
+  <script type="module" src="app.js?v=7e1bcd56"></script>
 </body>
 </html>

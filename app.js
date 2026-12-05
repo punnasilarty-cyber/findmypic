@@ -5,7 +5,7 @@ import { resume, checkToken, explain, pageAlbums, missing, countPhotos } from '.
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip, readPages } from './library.js?v=55f39769';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
-import { boxInFrame } from './hud.js?v=6355225a';
+import { boxInFrame, zoomAt } from './hud.js?v=2f8b21fe';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -417,6 +417,9 @@ function openViewer(list, i) {
 function showPhoto(i) {
   at = Math.max(0, Math.min(viewing.length - 1, i));
   const r = viewing[at];
+  resetZoom();
+  // the admin library opens here too: no match, so nothing about "me"
+  $('viewer-ring').hidden = $('viewer-notme').hidden = $('viewer-remove').hidden = r.distance == null;
   Object.assign($('viewer-remove'), { textContent: 'แจ้งลบรูปนี้', disabled: false });
   $('viewer-img').src = thumbUrl(r.thumb_path);
   $('viewer-img').alt = r.name;
@@ -448,21 +451,88 @@ $('viewer-ring').onclick = () => {
   $('viewer-ring').setAttribute('aria-pressed', on);
   $('viewer-box').hidden = !on || !viewing[at]?.box;
 };
-// a click on the dark backdrop closes it
+// --- zoom: buttons, wheel, pinch, double tap; drag to move once zoomed ---
+let view = { s: 1, x: 0, y: 0 };
+function setView(next) {
+  view = next;
+  const photo = $('viewer-photo');
+  photo.style.transform = view.s === 1 ? '' : `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
+  photo.style.setProperty('--z', view.s);
+  $('viewer-stage').classList.toggle('zoomed', view.s > 1);
+  $('viewer-out').disabled = view.s === 1;
+  $('viewer-in').disabled = view.s === 4;
+}
+const resetZoom = () => setView({ s: 1, x: 0, y: 0 });
+// to = a screen point to keep still (the middle of the photo when not given)
+function zoom(factor, to, move = { x: 0, y: 0 }) {
+  const photo = $('viewer-photo');
+  const box = photo.getBoundingClientRect();
+  const cx = box.left + box.width / 2 - view.x;
+  const cy = box.top + box.height / 2 - view.y;
+  const next = zoomAt({ ...view, x: view.x + move.x, y: view.y + move.y }, factor, to ? to.x - cx : view.x, to ? to.y - cy : view.y,
+    { w: photo.offsetWidth, h: photo.offsetHeight, vw: $('viewer-stage').clientWidth, vh: $('viewer-stage').clientHeight });
+  setView(next);
+}
+$('viewer-in').onclick = () => zoom(1.5);
+$('viewer-out').onclick = () => zoom(1 / 1.5);
+$('viewer-stage').addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoom(Math.exp(-e.deltaY * 0.002), { x: e.clientX, y: e.clientY });
+}, { passive: false });
+
+const fingers = new Map();
+let startX = 0;
+let moved = false;
+let tapped = null;
+// a drag that ends outside the photo must not count as a click on the backdrop
 $('viewer').onclick = (e) => {
-  if (e.target === $('viewer') || e.target === $('viewer-stage')) $('viewer').close();
+  if (!moved && (e.target === $('viewer') || e.target === $('viewer-stage'))) $('viewer').close();
 };
 $('viewer').onkeydown = (e) => {
   if (e.key === 'ArrowLeft') showPhoto(at - 1);
   if (e.key === 'ArrowRight') showPhoto(at + 1);
+  if (e.key === '+' || e.key === '=') zoom(1.5);
+  if (e.key === '-') zoom(1 / 1.5);
 };
-let swipeX = null;
-$('viewer-stage').onpointerdown = (e) => (swipeX = e.clientX);
-$('viewer-stage').onpointerup = (e) => {
-  const dx = swipeX === null ? 0 : e.clientX - swipeX;
-  swipeX = null;
-  if (Math.abs(dx) > 50) showPhoto(at + (dx < 0 ? 1 : -1));
+$('viewer-stage').onpointerdown = (e) => {
+  if (e.target.closest('button')) return;
+  if (!fingers.size) {
+    moved = false;
+    startX = e.clientX;
+  } else moved = true;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  // capture only on the photo: capturing a press on the backdrop would change what gets clicked
+  if ($('viewer-photo').contains(e.target)) e.target.setPointerCapture(e.pointerId);
 };
+$('viewer-stage').onpointermove = (e) => {
+  const was = fingers.get(e.pointerId);
+  if (!was) return;
+  const now = { x: e.clientX, y: e.clientY };
+  const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
+  fingers.set(e.pointerId, now);
+  if (Math.hypot(now.x - was.x, now.y - was.y) > 3) moved = true;
+  const move = { x: now.x - was.x, y: now.y - was.y };
+  if (other) {
+    const apart = (a) => Math.hypot(a.x - other.x, a.y - other.y) || 1;
+    zoom(apart(now) / apart(was), { x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 }, { x: move.x / 2, y: move.y / 2 });
+  } else if (view.s > 1) zoom(1, null, move);
+};
+$('viewer-stage').onpointerup = $('viewer-stage').onpointercancel = (e) => {
+  if (!fingers.delete(e.pointerId) || fingers.size || e.type === 'pointercancel') return;
+  if (moved) {
+    // swiping turns the page only when the photo is not zoomed
+    const dx = e.clientX - startX;
+    if (view.s === 1 && Math.abs(dx) > 50) showPhoto(at + (dx < 0 ? 1 : -1));
+    return;
+  }
+  if (!$('viewer-photo').contains(e.target)) return;
+  if (tapped && e.timeStamp - tapped.t < 300 && Math.hypot(e.clientX - tapped.x, e.clientY - tapped.y) < 30) {
+    tapped = null;
+    if (view.s > 1) resetZoom();
+    else zoom(2.5, { x: e.clientX, y: e.clientY });
+  } else tapped = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+};
+$('viewer').onclose = () => fingers.clear();
 // the image lives on another origin, so a plain <a download> would only open it
 $('viewer-download').onclick = async () => {
   const r = viewing[at];
@@ -731,11 +801,20 @@ function libraryCard(photo) {
   const links = el('p', { className: 'links' });
   if (fb(photo.post_link)) links.append(outside(photo.post_link, 'โพสต์ ↗'));
   if (fb(photo.fb_link)) links.append(outside(photo.fb_link, 'รูป ↗'));
+  const open = el('a', { href: fb(photo.fb_link) ?? src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: photo.name, loading: 'lazy' }));
   const fig = el('figure', {},
-    el('a', { href: fb(photo.fb_link) ?? src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: photo.name, loading: 'lazy' })),
+    open,
     // a page photo is named by its date, which the section heading already says
     el('p', { className: 'meta', title: photo.post_text ?? '', textContent: `${photo.id.startsWith('fb:') ? '' : `${photo.name} · `}${photo.faces ? `${photo.faces} ใบหน้า` : 'ไม่พบใบหน้า'}` }),
     links);
+  // a plain click shows the photo here; the "รูป ↗" link is the way to Facebook
+  fig.photo = photo;
+  open.onclick = (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    const cards = [...$('library').querySelectorAll('figure')];
+    openViewer(cards.map((c) => c.photo), cards.indexOf(fig));
+  };
   const tools = el('div', { className: 'tools' });
   if (photo.hidden) {
     const back = el('button', { className: 'button small', type: 'button', textContent: 'นำกลับมาแสดง' });

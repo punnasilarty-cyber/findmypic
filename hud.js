@@ -19,6 +19,17 @@ export function boxInFrame([x, y, width, height], w, h) {
   return [left / 4, top / 3, (right - left) / 4, (bottom - top) / 3];
 }
 
+// Zoom a picture keeping the point (px, py), measured from its centre, under the finger or mouse.
+// view = { s, x, y }; the picture is w×h and shows through a vw×vh stage: no panning past its edges.
+export function zoomAt({ s, x, y }, factor, px, py, { w, h, vw, vh }, most = 4) {
+  const to = Math.min(most, Math.max(1, s * factor));
+  const hold = (value, size, view) => {
+    const reach = to === 1 ? 0 : Math.max(0, (size * to - view) / 2);
+    return Math.min(reach, Math.max(-reach, value)) || 0;
+  };
+  return { s: to, x: hold(px - (px - x) * (to / s), w, vw), y: hold(py - (py - y) * (to / s), h, vh) };
+}
+
 // the 68 landmarks: [from, to, closed]
 const OUTLINES = [[0, 16], [17, 21], [22, 26], [27, 30], [31, 35], [36, 41, true], [42, 47, true], [48, 59, true], [60, 67, true]];
 // extra spokes so it reads as a mesh
