@@ -1459,14 +1459,22 @@ async function loadPeople() {
   // admins added by email who have not signed in yet
   const waiting = admins.filter((a) => !seen.has(a.email))
     .map((a) => ({ email: a.email, is_admin: true, waiting: true, added_by: a.added_by }));
+  const when = (t) => (t ? `${new Date(t).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })} น.` : '–');
   const row = (u) => {
     const email = u.email.toLowerCase();
+    const lines = u.waiting
+      ? [`ยังไม่เคยเข้าสู่ระบบ · เพิ่มโดย ${u.added_by ?? '–'}`]
+      : [
+        `สมัคร ${when(u.created_at)} · เข้าสู่ระบบล่าสุด ${when(u.last_sign_in_at)}`,
+        // absent until the database has the newer list_users
+        u.searches === undefined ? '' : u.searches
+          ? `ค้นแล้ว ${u.searches} ครั้ง · ใน 30 นาทีนี้ ${u.recent}/15 · ค้นล่าสุด ${when(u.last_search)}`
+          : 'ยังไม่เคยค้น',
+      ];
     const kids = [
       el('div', { className: 'grow' },
-        el('div', { textContent: email }),
-        el('div', { className: 'meta', textContent: u.waiting
-          ? `ยังไม่เคยเข้าสู่ระบบ · เพิ่มโดย ${u.added_by ?? '–'}`
-          : `เข้าใช้ล่าสุด ${date(u.last_sign_in_at)} · สมัครเมื่อ ${date(u.created_at)}` })),
+        el('div', { textContent: [u.number && `#${u.number}`, u.name, email].filter(Boolean).join(' · ') }),
+        ...lines.filter(Boolean).map((textContent) => el('div', { className: 'meta', textContent }))),
     ];
     if (u.is_admin) kids.push(el('span', { className: u.waiting ? 'badge wait' : 'badge', textContent: 'แอดมิน' }));
     if (email === me) kids.push(el('span', { className: 'meta', textContent: '(คุณ)' }));
