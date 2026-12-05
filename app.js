@@ -28,8 +28,8 @@ if (SCHOOL_LOGO) {
   document.querySelector('link[rel=icon]').href = SCHOOL_LOGO;
 }
 
-// --- pages: #/ #/search #/admin ---
-const PAGES = ['', 'search', 'admin'];
+// --- pages: #/ #/search #/help #/admin ---
+const PAGES = ['', 'search', 'help', 'admin'];
 // a function declaration, so route() can use it from anywhere in the file
 function showTab(name) {
   for (const t of $('tabs').children) t.setAttribute('aria-pressed', t.dataset.tab === name);
@@ -71,19 +71,19 @@ function route() {
       : 'สำหรับครูและแอดมินที่ดูแลรูปกิจกรรม';
   }
 }
-// "how it works" scrolls down the home page; it is not a page of its own
-$('how-link').onclick = (e) => {
-  e.preventDefault();
-  $('how').scrollIntoView();
-};
 addEventListener('hashchange', route);
 
 async function loadStats() {
   const { data } = await sb.rpc('site_stats');
   const s = data?.[0];
   if (!s) return;
-  countTo($('stat-photos'), Number(s.photos));
-  countTo($('stat-faces'), Number(s.faces));
+  // count when the numbers scroll into view, not while they are still below the fold
+  new IntersectionObserver(([e], seen) => {
+    if (!e.isIntersecting) return;
+    seen.disconnect();
+    countTo($('stat-photos'), Number(s.photos), undefined, 1800);
+    countTo($('stat-faces'), Number(s.faces), undefined, 1800);
+  }, { threshold: 0.4 }).observe($('stat-photos').closest('.stats'));
   const latest = s.latest_post ?? s.updated_at;
   $('stat-updated').textContent = date(latest);
   $('fresh').hidden = !latest;

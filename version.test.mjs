@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 
 // fx.js is also imported by app.js without a version: adding one here would load it twice
-const FILES = ['style.css', 'guide.css', 'boot.js', 'app.js', 'fb-token-easy.js'];
+const FILES = ['style.css', 'guide.css', 'boot.js', 'app.js', 'fb-token-easy.js', 'story.js'];
 const stamp = (file) => createHash('sha1').update(readFileSync(new URL(file, import.meta.url), 'utf8').replaceAll('\r\n', '\n')).digest('hex').slice(0, 8);
 
 test('pages point at the current version of their files', () => {

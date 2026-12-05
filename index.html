@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=49cdebbd">
+  <link rel="stylesheet" href="style.css?v=e94ae3ac">
 </head>
 <body>
   <div id="boot">
@@ -30,6 +30,7 @@
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
     <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.5 3.5 5.2"/></symbol>
   </svg>
 
@@ -41,6 +42,7 @@
     <nav class="menu" aria-label="เมนูหลัก">
       <a href="#/" data-route=""><svg aria-hidden="true"><use href="#i-home"/></svg>หน้าหลัก</a>
       <a href="#/search" data-route="search"><svg aria-hidden="true"><use href="#i-face"/></svg>ค้นหาใบหน้า</a>
+      <a href="#/help" data-route="help"><svg aria-hidden="true"><use href="#i-help"/></svg>วิธีใช้</a>
       <a href="#/admin" data-route="admin"><svg aria-hidden="true"><use href="#i-shield"/></svg>แอดมิน</a>
     </nav>
     <button type="button" class="theme" id="theme" aria-label="สลับโหมดสว่าง/มืด">
@@ -52,6 +54,24 @@
   <main>
     <!-- หน้าหลัก -->
     <section data-page="" aria-labelledby="home-title">
+      <!-- card story (story.js); the old hero below comes back if WebGL is missing -->
+      <div class="story" id="story" hidden>
+        <div class="story-stage">
+          <canvas aria-hidden="true"></canvas>
+          <div class="story-intro">
+            <h1><span>ค้นหารูป<br>ของคุณ</span> <span>จากทุก<br><em>(<b class="story-word">กิจกรรม</b>)</em></span></h1>
+          </div>
+          <div class="story-foot">
+            <p>อัปโหลดรูปหน้าครั้งเดียว<br>ระบบหารูปที่มีคุณให้</p>
+            <a class="button primary" href="#/search"><svg aria-hidden="true"><use href="#i-camera"/></svg>เริ่มค้นหารูป</a>
+            <p>รูปหน้าไม่ถูกอัปโหลด<br>ต้องเข้าสู่ระบบก่อนค้น · ขอลบรูปได้</p>
+          </div>
+          <div class="story-end">
+            <h2>รูปของคุณ<br>อยู่ในนี้</h2>
+          </div>
+          <small>ภาพจากคลังกิจกรรม</small>
+        </div>
+      </div>
       <div class="show">
         <div class="show-in">
           <div class="pitch">
@@ -60,7 +80,7 @@
             <p class="lead">อัปโหลดรูปหน้าครั้งเดียว ระบบหารูปที่มีคุณให้ ไม่ต้องเลื่อนหาทีละอัลบั้ม</p>
             <div class="row">
               <a class="button primary big pulse" href="#/search"><svg aria-hidden="true"><use href="#i-camera"/></svg>เริ่มค้นหารูป</a>
-              <a class="button ghost big" href="#how" id="how-link">ดูวิธีใช้</a>
+              <a class="button ghost big" href="#/help">ดูวิธีใช้</a>
             </div>
             <ul class="proof">
               <li><svg aria-hidden="true"><use href="#i-shield"/></svg>รูปหน้าไม่ถูกอัปโหลด</li>
@@ -82,11 +102,14 @@
       </div>
 
       <dl class="stats" aria-live="polite" data-reveal>
-        <div><dt>รูปในคลัง</dt><dd id="stat-photos">–</dd></div>
-        <div><dt>ใบหน้าที่ค้นได้</dt><dd id="stat-faces">–</dd></div>
-        <div><dt>อัปเดตถึงโพสต์</dt><dd id="stat-updated">–</dd></div>
+        <div><dt>รูปกิจกรรมในคลัง</dt><dd id="stat-photos">–</dd></div>
+        <div><dt>ใบหน้าที่ค้นหาได้</dt><dd id="stat-faces">–</dd></div>
+        <div><dt>โพสต์ล่าสุดในคลัง</dt><dd id="stat-updated">–</dd></div>
       </dl>
+    </section>
 
+    <!-- วิธีใช้ ข้อมูลของคุณ และคำถามที่พบบ่อย -->
+    <section data-page="help" aria-labelledby="how" hidden>
       <h2 class="big-title" id="how" data-reveal>ใช้งาน <em>3 ขั้นตอน</em></h2>
       <ol class="steps">
         <li data-reveal><b>เลือกรูปหน้าของคุณ</b><span>รูปที่เห็นหน้าชัด คนเดียว จากมือถือหรือคอมพิวเตอร์</span></li>
@@ -479,6 +502,7 @@
   <script src="boot.js?v=427f79bf"></script>
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
-  <script type="module" src="app.js?v=48fd2736"></script>
+  <script type="module" src="story.js?v=bd5b151c"></script>
+  <script type="module" src="app.js?v=f7d95f4f"></script>
 </body>
 </html>

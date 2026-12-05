@@ -14,11 +14,11 @@ addEventListener('pointermove', (e) => {
 
 export const motionOn = () => on;
 
-export function countTo(node, total, text = (n) => n.toLocaleString('th-TH')) {
+export function countTo(node, total, text = (n) => n.toLocaleString('th-TH'), ms = 700) {
   if (!on || !total) return void (node.textContent = text(total));
   const start = performance.now();
   const tick = (now) => {
-    const t = Math.max(0, Math.min(1, (now - start) / 700));
+    const t = Math.max(0, Math.min(1, (now - start) / ms));
     node.textContent = text(Math.round(total * (1 - (1 - t) ** 3)));
     if (t < 1) requestAnimationFrame(tick);
   };
