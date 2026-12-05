@@ -849,9 +849,10 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #121216;
-  --soft: #1c1c22;
-  --card: #1c1c22;
+  --bg: #0b0b0c;
+  --black: #0b0b0c;
+  --soft: #151517;
+  --card: #151517;
   --line: #33323b;
   --field: #4a4955;
   --text: #edecf2;
@@ -874,7 +875,7 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 :root[data-theme='dark'] figure:hover { border-color: var(--yellow); }
 :root[data-theme='dark'] .tabs button:hover:not([aria-pressed='true']) { background: #2a2a33; }
 :root[data-theme='dark'] :is(.finder .login, .finder .no-access, .finder #results figure, .scanner #results figure) { background: var(--card); }
-:root[data-theme='dark'] .finder { background: #1a1a20; }
+:root[data-theme='dark'] .finder { background: #131315; }
 :root[data-theme='dark'] .finale { color: var(--black); }
 :root[data-theme='dark'] .finale .button.dark { color: #fff; }
 :root[data-theme='dark'] .inapp { background: var(--yellow-soft); color: #ffe27a; }
