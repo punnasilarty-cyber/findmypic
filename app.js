@@ -837,7 +837,43 @@ async function loadAlbums(token) {
     if (token === fbToken) $('fb-albums').textContent = `อ่านรายการอัลบั้มไม่ได้: ${explain(error).text}`;
   }
 }
+function showTotal(total, have, note = '') {
+  $('fb-total').textContent = total === null ? '–' : count(total);
+  $('fb-have').textContent = total === null ? '–' : count(have);
+  $('fb-left').textContent = total === null ? '–' : count(total - have);
+  $('fb-total-note').textContent = note;
+}
+// Facebook gives no total for a Page, so every photo is walked, the same way the import does it.
+// A run is dropped when the connection changes under it.
+let countRun = 0;
+$('fb-total-go').onclick = async () => {
+  if (!fbToken) return;
+  const run = ++countRun;
+  const known = new Set(library.map((p) => p.id));
+  let total = 0;
+  let have = 0;
+  $('fb-total-go').disabled = true;
+  showTotal(0, 0, 'กำลังนับ… เพจที่มีรูปมากอาจใช้เวลาหลายนาที');
+  try {
+    for await (const item of pagePhotos(fbToken)) {
+      if (run !== countRun) return;
+      total++;
+      if (known.has(item.id)) have++;
+      showTotal(total, have, 'กำลังนับ… เพจที่มีรูปมากอาจใช้เวลาหลายนาที');
+    }
+    if (run === countRun) showTotal(total, have, 'นับครบแล้ว (ทั้งโพสต์และอัลบั้ม ไม่นับรูปซ้ำ)');
+  } catch (error) {
+    if (run === countRun) showTotal(total, have, `นับไม่จบ ตัวเลขคือเท่าที่นับได้: ${explain(error).text}`);
+  }
+  if (run === countRun) $('fb-total-go').disabled = false;
+};
+function resetTotal() {
+  countRun++;
+  $('fb-total-go').disabled = false;
+  showTotal(null);
+}
 function disconnect() {
+  resetTotal();
   fbToken = null;
   $('fb-page').hidden = true;
   busy(false);
@@ -883,6 +919,7 @@ $('sync-stop').onclick = () => {
 };
 $('sync-button').onclick = async () => {
   if (!fbToken) return;
+  resetTotal();
   busy(true);
   stopSync = false;
   Object.assign($('sync-stop'), { hidden: false, disabled: false });

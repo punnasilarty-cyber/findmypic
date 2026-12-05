@@ -7,7 +7,7 @@
   <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
   <meta name="theme-color" content="#16161a">
   <link rel="icon" href="logo-cut.png">
-  <link rel="stylesheet" href="style.css?v=f7a31cb0">
+  <link rel="stylesheet" href="style.css?v=3340695a">
 </head>
 <body>
   <div id="boot">
@@ -278,6 +278,15 @@
                     <div><dt>แอปที่ออกโทเคน</dt><dd id="fb-app"></dd></div>
                     <div><dt>ตรวจล่าสุด</dt><dd id="fb-checked"></dd></div>
                   </dl>
+                  <div class="fb-total">
+                    <dl class="fb-count">
+                      <div><dt>รูปทั้งหมดในเพจ</dt><dd id="fb-total">–</dd></div>
+                      <div><dt>อยู่ในคลังแล้ว</dt><dd id="fb-have">–</dd></div>
+                      <div><dt>ยังไม่ได้ดึง</dt><dd id="fb-left">–</dd></div>
+                    </dl>
+                    <button type="button" class="button small" id="fb-total-go">นับรูปทั้งหมดในเพจ</button>
+                    <p id="fb-total-note" role="status" aria-live="polite"></p>
+                  </div>
                   <ul class="fb-scopes" id="fb-scopes" aria-label="สิทธิ์ของโทเคน"></ul>
                   <a class="button small fb-open" id="fb-link" target="_blank" rel="noopener">เปิดเพจใน Facebook</a>
                   <label class="fb-source">ดึงรูปจาก
@@ -414,6 +423,6 @@
 
   <script src="boot.js?v=427f79bf"></script>
   <script type="module" src="fx.js"></script>
-  <script type="module" src="app.js?v=b38f3212"></script>
+  <script type="module" src="app.js?v=fd4be8d3"></script>
 </body>
 </html>
