@@ -79,3 +79,14 @@ kbd { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); bo
 .copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--yellow-soft); border-radius: 12px; padding: 10px 14px; }
 .copy code { flex: 1; min-width: 0; font-size: 18px; background: #fff; padding: 6px 10px; }
 .pane .on.hit { background: var(--yellow-soft); border-radius: 6px; padding: 4px 8px; }
+
+/* dark mode: the drawings of Facebook stay light, like the screens they show */
+:root[data-theme='dark'] .win { --line: #e5e2d8; --soft: #f7f6f1; --text: #222228; --text-2: #4c4b54; --muted: #6f6d76; color: var(--text); color-scheme: light; }
+:root[data-theme='dark'] .win :is(input, select, textarea) { background: #fff; color: var(--text); }
+:root[data-theme='dark'] .tip.warn { background: #3b1b18; }
+:root[data-theme='dark'] :is(kbd, .copy code) { background: #25252d; }
+:root[data-theme='dark'] :is(.card-ok, .seen) { background: #16221b; border-color: #2c5840; }
+:root[data-theme='dark'] :is(.card-ok, .seen) b { color: #7fe0a8; }
+:root[data-theme='dark'] .win :is(.card-ok, .seen) { background: #f4fbf6; border-color: #bfe3ca; }
+:root[data-theme='dark'] .win :is(.card-ok, .seen) b { color: #14632f; }
+:root[data-theme='dark'] .win :is(kbd, .copy code) { background: #fff; }

@@ -796,3 +796,62 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 .space[data-level='warn'] .pill { background: var(--yellow-soft); color: #6b5200; }
 .space[data-level='full'] .pill, .space[data-level='off'] .pill { background: #fde3df; color: var(--bad); }
 .space[data-level='full'] #space-note, .space[data-level='off'] #space-note { color: var(--bad); font-weight: 700; }
+
+/* --- light / dark (theme.js sets data-theme). Everything dark lives below this line --- */
+.theme { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 1.5px solid rgba(255, 255, 255, 0.22); border-radius: 99px; background: none; color: #fff; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
+.theme:hover { background: rgba(255, 255, 255, 0.1); color: var(--yellow); border-color: var(--yellow); }
+.theme .sun, :root[data-theme='dark'] .theme .moon { display: none; }
+:root[data-theme='dark'] .theme .sun { display: block; }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121216;
+  --soft: #1c1c22;
+  --card: #1c1c22;
+  --line: #33323b;
+  --field: #4a4955;
+  --text: #edecf2;
+  --text-2: #c6c4cf;
+  --muted: #9d9ba7;
+  --yellow-soft: #2e2810;
+  --bad: #ff8a7d;
+}
+:root[data-theme='dark'] :is(.button, .upload.quiet span, .button.google) { background: #25252d; border-color: var(--field); }
+:root[data-theme='dark'] :is(.button, .upload.quiet span, .button.google):hover:not(:disabled) { background: #2f2f39; border-color: var(--yellow); }
+:root[data-theme='dark'] :is(.button.primary, .upload:not(.quiet) span) { background: var(--yellow); border-color: var(--yellow-deep); color: var(--black); }
+:root[data-theme='dark'] :is(.button.primary, .upload:not(.quiet) span):hover:not(:disabled) { background: var(--yellow-hover); }
+:root[data-theme='dark'] .button.dark { background: var(--black); border-color: var(--black); color: #fff; }
+:root[data-theme='dark'] .button.ghost { background: transparent; border-color: rgba(255, 255, 255, 0.4); }
+:root[data-theme='dark'] .button.danger { color: var(--bad); border-color: #6d332e; }
+:root[data-theme='dark'] :is(.button, .upload input + span):disabled,
+:root[data-theme='dark'] .upload input:disabled + span { background: #22222a; border-color: #33323b; color: #75737f; }
+:root[data-theme='dark'] :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) { background: #17171d; border-color: var(--field); color: var(--text); }
+:root[data-theme='dark'] :is(.check input, .pick input) { accent-color: var(--yellow); }
+:root[data-theme='dark'] figure:hover { border-color: var(--yellow); }
+:root[data-theme='dark'] .tabs button:hover:not([aria-pressed='true']) { background: #2a2a33; }
+:root[data-theme='dark'] :is(.finder .login, .finder .no-access, .finder #results figure, .scanner #results figure) { background: var(--card); }
+:root[data-theme='dark'] .finder { background: #1a1a20; }
+:root[data-theme='dark'] .finale { color: var(--black); }
+:root[data-theme='dark'] .finale .button.dark { color: #fff; }
+:root[data-theme='dark'] .inapp { background: var(--yellow-soft); color: #ffe27a; }
+:root[data-theme='dark'] .chip { border-color: #5a4d12; }
+:root[data-theme='dark'] .pill { background: #2a2a33; color: var(--text-2); }
+:root[data-theme='dark'] .fb[data-state='checking'] .pill,
+:root[data-theme='dark'] .space[data-level='warn'] .pill { background: #3a3008; color: #ffd95c; }
+:root[data-theme='dark'] .fb[data-state='ok'] .pill,
+:root[data-theme='dark'] .space[data-level='ok'] .pill,
+:root[data-theme='dark'] .fb-scopes li { background: #133524; color: #7fe0a8; }
+:root[data-theme='dark'] .fb[data-state='fail'] .pill,
+:root[data-theme='dark'] .fb[data-state='expired'] .pill,
+:root[data-theme='dark'] .space[data-level='full'] .pill,
+:root[data-theme='dark'] .space[data-level='off'] .pill,
+:root[data-theme='dark'] .fb-scopes li.no,
+:root[data-theme='dark'] #fb-message,
+:root[data-theme='dark'] .login-status.bad { background: #3b1b18; color: #ffa69b; }
+:root[data-theme='dark'] .fb-page { background: #16221b; border-color: #2c5840; }
+:root[data-theme='dark'] .fb-page dl { border-color: #2c5840; }
+:root[data-theme='dark'] :is(.fb-page small, .fb-page dt, .fb-page .fb-about, .fb-count dt, .fb-help ol, .fb-help p, .fb-total p) { color: var(--muted); }
+:root[data-theme='dark'] .fb-count div,
+:root[data-theme='dark'] .fb-total .fb-count div { background: #24242c; }
+:root[data-theme='dark'] .space progress { background: #33323b; }
+:root[data-theme='dark'] .space progress::-webkit-progress-bar { background: #33323b; }
