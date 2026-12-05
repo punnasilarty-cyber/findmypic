@@ -971,6 +971,7 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 .results-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 12px; }
 .results-tools:has(#memories-open[hidden]) { display: none; }
 .how-cards { text-align: center; }
+.match-note { margin: 0 auto 12px; max-width: 560px; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(247, 198, 0, 0.55); background: rgba(247, 198, 0, 0.12); font-size: 13px; text-align: center; }
 .day-head .button { margin-left: auto; align-self: center; }
 footer .button { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.5); }
 

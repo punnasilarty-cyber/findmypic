@@ -280,7 +280,7 @@ function showResults(first = false) {
   // nothing sure at all: say what to try, and how far the archive reaches
   const none = !found.some((r) => r.sure);
   $('advice').hidden = !none;
-  $('how-cards').hidden = !found.length;
+  $('how-cards').hidden = $('match-note').hidden = !found.length;
   const upTo = $('stat-updated').textContent.trim();
   $('advice-upto').textContent = /\d/.test(upTo) ? ` ตอนนี้คลังมีโพสต์ถึง ${upTo}` : '';
   $('maybe-title').textContent = `อาจจะใช่ (${maybe.length})`;
