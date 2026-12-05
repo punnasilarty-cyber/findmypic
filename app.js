@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces } from './face.js?v=86685642';
-import { pagePhotos, checkToken, explain, pageAlbums, missing } from './fb.js?v=93c445d7';
+import { pagePhotos, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js?v=d100368b';
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets } from './library.js?v=7ebaa5d2';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
@@ -843,7 +843,7 @@ function showTotal(total, have, note = '') {
   $('fb-left').textContent = total === null ? '–' : count(total - have);
   $('fb-total-note').textContent = note;
 }
-// Facebook gives no total for a Page, so every photo is walked, the same way the import does it.
+// Facebook gives no total for a Page, so every photo the import would take is walked.
 // A run is dropped when the connection changes under it.
 let countRun = 0;
 $('fb-total-go').onclick = async () => {
@@ -855,12 +855,12 @@ $('fb-total-go').onclick = async () => {
   $('fb-total-go').disabled = true;
   showTotal(0, 0, 'กำลังนับ… เพจที่มีรูปมากอาจใช้เวลาหลายนาที');
   try {
-    for await (const item of pagePhotos(fbToken)) {
-      if (run !== countRun) return;
+    await countPhotos(fbToken, (id) => {
+      if (run !== countRun) return false;
       total++;
-      if (known.has(item.id)) have++;
+      if (known.has(id)) have++;
       showTotal(total, have, 'กำลังนับ… เพจที่มีรูปมากอาจใช้เวลาหลายนาที');
-    }
+    });
     if (run === countRun) showTotal(total, have, 'นับครบแล้ว (ทั้งโพสต์และอัลบั้ม ไม่นับรูปซ้ำ)');
   } catch (error) {
     if (run === countRun) showTotal(total, have, `นับไม่จบ ตัวเลขคือเท่าที่นับได้: ${explain(error).text}`);

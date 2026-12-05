@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pagePhotos, pickImage, checkToken, explain, pageAlbums, missing } from './fb.js';
+import { pagePhotos, pickImage, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js';
 
 const img = (width) => ({ width, height: width / 2, source: `s${width}` });
 const reply = (body) => async () => ({ json: async () => body });
@@ -82,4 +82,16 @@ test('everything at once: album photos keep their post, posts fill the rest, not
     ['fb:1', 'https://www.facebook.com/9_77', 'กีฬาสี', 'กีฬาสี'],
     ['fb:2', 'https://www.facebook.com/9_88', 'แชร์มา', null],
   ]);
+});
+
+test('counts every photo once across uploads and posts, asking for ids only, and can stop', async () => {
+  const urls = [];
+  const post = { data: [{ attachments: { data: [{ type: 'album', target: { id: 'x' }, subattachments: { data: [{ type: 'photo', target: { id: '2' } }, { type: 'photo', target: { id: '3' } }] } }, { type: 'share', target: { id: 'web' } }] } }, {}] };
+  const graph = async (url) => (urls.push(url), { json: async () => (url.includes('/me/posts') ? post : { data: [{ id: '1' }, { id: '2' }] }) });
+  const ids = [];
+  assert.equal(await countPhotos('t', (id) => void ids.push(id), graph), 3);
+  assert.deepEqual(ids.sort(), ['fb:1', 'fb:2', 'fb:3']);
+  assert.ok(urls.every((u) => u.includes('limit=100') && !u.includes('images')));
+  assert.equal(await countPhotos('t', () => false, graph), 1);
+  await assert.rejects(countPhotos('t', () => {}, async () => ({ json: async () => ({ error: { message: 'bad token' } }) })), /bad token/);
 });

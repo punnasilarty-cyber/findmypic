@@ -123,6 +123,40 @@ export async function* pagePhotos(token, get = fetch, from = 'all') {
   }
 }
 
+// Counting needs ids only, so it asks for nothing else and walks both lists side by side.
+// onId gets every photo of pagePhotos(…, 'all') once; returning false stops the walk.
+export async function countPhotos(token, onId, get = fetch) {
+  const key = `access_token=${encodeURIComponent(token)}`;
+  const kinds = 'type,target%7Bid%7D';
+  const seen = new Set();
+  let stopped = false;
+  const add = (id) => {
+    if (stopped || !id || seen.has(id)) return;
+    seen.add(id);
+    if (onId(`fb:${id}`) === false) stopped = true;
+  };
+  const walk = async (path, read) => {
+    try {
+      for await (const item of pages(`${GRAPH}${path}&limit=100&${key}`, get)) {
+        read(item);
+        if (stopped) return;
+      }
+    } catch (error) {
+      stopped = true;
+      throw error;
+    }
+  };
+  await Promise.all([
+    walk('me/photos?type=uploaded&fields=id', (p) => add(p.id)),
+    walk(`me/posts?fields=attachments%7B${kinds},subattachments.limit(100)%7B${kinds}%7D%7D`, (post) => {
+      for (const a of post.attachments?.data ?? []) {
+        for (const pic of [a, ...(a.subattachments?.data ?? [])]) if (PHOTO_TYPES.has(pic.type)) add(pic.target?.id);
+      }
+    }),
+  ]);
+  return seen.size;
+}
+
 async function* postPhotos(token, get) {
   const key = `access_token=${encodeURIComponent(token)}`;
   const seen = new Set();
