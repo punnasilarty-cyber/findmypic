@@ -146,3 +146,14 @@ export function space(row, limits = LIMITS) {
 }
 
 export const megabytes = (bytes) => `${(bytes / 1024 ** 2).toLocaleString('th-TH', { maximumFractionDigits: bytes < 1024 ** 3 / 10 ? 1 : 0 })} MB`;
+
+// Starts job on up to `size` items before they are asked for, and hands them back in order.
+// A job that fails comes back as { item, error } instead of stopping the line.
+export async function* ahead(items, size, job) {
+  const queue = [];
+  for await (const item of items) {
+    queue.push(job(item).then((value) => ({ item, value }), (error) => ({ item, error })));
+    if (queue.length > size) yield queue.shift();
+  }
+  while (queue.length) yield queue.shift();
+}

@@ -83,3 +83,20 @@ test('space meters warn, stop at 90% and only estimate room from enough photos',
   assert.equal(space({ db_bytes: 0, file_bytes: 950, photos: 50 }, limits).room, 0);
   assert.equal(space({ db_bytes: 0, file_bytes: 100, photos: 5 }, limits).room, null);
 });
+
+test('work ahead keeps the order, never runs more than asked, and survives a failed job', async () => {
+  const { ahead } = await import('./library.js');
+  let running = 0;
+  let most = 0;
+  const job = async (i) => {
+    most = Math.max(most, ++running);
+    await new Promise((ok) => setTimeout(ok, (5 - i) * 3));
+    running--;
+    if (i === 2) throw new Error('no');
+    return i * 10;
+  };
+  const got = [];
+  for await (const { item, value, error } of ahead([0, 1, 2, 3, 4], 2, job)) got.push(error ? `${item}!` : value);
+  assert.deepEqual(got, [0, 10, '2!', 30, 40]);
+  assert.equal(most, 3);
+});

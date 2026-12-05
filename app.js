@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
-import { loadFaceReader, readFaces } from './face.js?v=86685642';
+import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
 import { pagePhotos, checkToken, explain, pageAlbums, missing, countPhotos } from './fb.js?v=d100368b';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes } from './library.js?v=a53adaba';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead } from './library.js?v=b57078fa';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 
@@ -764,12 +764,17 @@ async function loadRequests() {
 
 // --- admin: adding photos ---
 // read faces here, then store a thumbnail, the photo row and its faces in Supabase
-async function addPhoto({ id, name, link = null, album = null, albumLink = null, postLink = null, postText = null, taken = null }, image) {
+async function readPhoto(image) {
   const bitmap = await createImageBitmap(image);
   const canvas = await shrink(bitmap, bitmap.width, bitmap.height);
+  bitmap.close();
   const faces = await readFaces(canvas, true);
   const small = await shrink(canvas, canvas.width, canvas.height, 800);
   const blob = await new Promise((ok) => small.toBlob(ok, 'image/jpeg', 0.85));
+  return { faces, blob };
+}
+
+async function savePhoto({ id, name, link = null, album = null, albumLink = null, postLink = null, postText = null, taken = null }, { faces, blob }) {
   const path = `${crypto.randomUUID()}.jpg`;
   must(await sb.storage.from('thumbs').upload(path, blob, { contentType: 'image/jpeg' }));
   try {
@@ -787,6 +792,8 @@ async function addPhoto({ id, name, link = null, album = null, albumLink = null,
     throw error;
   }
 }
+
+const addPhoto = async (meta, image) => savePhoto(meta, await readPhoto(image));
 
 function busy(on) {
   $('files').disabled = on || !ready || !isStaff;
@@ -964,10 +971,27 @@ $('sync-button').onclick = async () => {
   let stopped = '';
   const show = () => Object.entries(n).forEach(([key, v]) => ($(`fb-${key}`).textContent = v));
   show();
+  $('sync-status').textContent = 'กำลังเตรียมตัวอ่านใบหน้า…';
+  const reader = (await useGpu()) ? 'การ์ดจอช่วย' : 'CPU';
   $('sync-status').textContent = 'กำลังขอรายการรูปจากเพจ…';
   let message;
+  const saving = new Set();
+  let begun = 0;
+  let read = 0;
+  const since = performance.now();
+  const download = async (item) => {
+    if (known.has(item.id)) return null;
+    const res = await fetch(item.bigger ? await item.bigger().catch(() => item.source) : item.source);
+    if (!res.ok) throw new Error(`โหลดรูปไม่ได้ (${res.status})`);
+    return res.blob();
+  };
+  const fail = (item, error) => {
+    console.error(item.id, error.message);
+    n.failed++;
+  };
   try {
-    for await (const item of pagePhotos(fbToken, fetch, $('fb-source').value)) {
+    // shortcut: 3 downloads and 2 saves at a time; raise them only if the network is what waits
+    for await (const { item, value, error: lost } of ahead(pagePhotos(fbToken, fetch, $('fb-source').value), 3, download)) {
       if (stopSync) break;
       n.seen++;
       const old = known.get(item.id);
@@ -981,22 +1005,32 @@ $('sync-button').onclick = async () => {
       }
       else {
         // checked before the first new photo and every few after it
-        if (n.added % SPACE_EVERY === 0 && (stopped = await noRoom())) break;
-        $('sync-status').textContent = `กำลังอ่านรูป ${item.album ? `จาก${item.bigger ? '' : 'อัลบั้ม '}${item.album}` : item.name} (${item.name})…`;
+        if (begun++ % SPACE_EVERY === 0 && (stopped = await noRoom())) break;
+        const pace = read ? ` · รูปละ ${((performance.now() - since) / 1000 / read).toFixed(1)} วินาที` : '';
+        $('sync-status').textContent = `กำลังอ่านรูป ${item.album ? `จาก${item.bigger ? '' : 'อัลบั้ม '}${item.album}` : item.name} (${item.name})… · ${reader}${pace}`;
         try {
-          const res = await fetch(item.bigger ? await item.bigger().catch(() => item.source) : item.source);
-          if (!res.ok) throw new Error(`โหลดรูปไม่ได้ (${res.status})`);
-          await addPhoto(item, await res.blob());
-          n.added++;
+          if (lost) throw lost;
+          const photo = await readPhoto(value);
+          read++;
+          const job = savePhoto(item, photo)
+            .then(() => n.added++, (error) => fail(item, error))
+            .finally(() => {
+              saving.delete(job);
+              show();
+            });
+          saving.add(job);
+          if (saving.size >= 2) await Promise.race(saving);
         } catch (error) {
-          console.error(item.id, error.message);
-          n.failed++;
+          fail(item, error);
         }
       }
       show();
     }
+    await Promise.all(saving);
     message = `${stopped ? `หยุดเพราะ${stopped}` : stopSync ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${filled ? ` · เติมข้อมูลโพสต์ให้รูปเดิม ${filled} รูป` : ''}`;
   } catch (error) {
+    // photos already read are still being saved: let them finish before counting
+    await Promise.all(saving);
     const why = explain(error);
     fbState(why.state, why.text);
     if (error.code === 190) disconnect();
@@ -1017,6 +1051,8 @@ $('files').onchange = async (e) => {
   busy(true);
   const bar = $('upload-progress');
   Object.assign(bar, { hidden: false, max: files.length, value: 0 });
+  $('upload-status').textContent = 'กำลังเตรียมตัวอ่านใบหน้า…';
+  await useGpu();
   for (const [i, file] of files.entries()) {
     bar.value = i;
     $('upload-status').textContent = `กำลังอ่านและอัปโหลดรูป ${i + 1}/${files.length}…`;

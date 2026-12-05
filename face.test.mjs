@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { similarity, unit, nms, decode, TEMPLATE } from './face.js';
+import { similarity, unit, nms, decode, agrees, TEMPLATE } from './face.js';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
@@ -36,4 +36,12 @@ test('SCRFD outputs are read by shape, in photo pixels', () => {
   // cell corner (160, 96) in the 640 input; scale 0.5 doubles it, then the region offset is added
   assert.deepEqual(out[0].box, [(160 - 32) * 2 + 10, (96 - 32) * 2 + 20, 96 * 2, 128 * 2]);
   assert.deepEqual(out[0].points[0], [(160 + 16) * 2 + 10, (96 + 16) * 2 + 20]);
+});
+
+test('the graphics card is trusted only when it gives the same numbers', () => {
+  assert.equal(agrees([1, 2, 3], [1.001, 2, 2.999]), true);
+  assert.equal(agrees([1, 2, 3], [3, 2, 1]), false);
+  assert.equal(agrees([1, 2, 3], [NaN, 2, 3]), false);
+  assert.equal(agrees([1, 2, 3], [0, 0, 0]), false);
+  assert.equal(agrees([1, 2], [1, 2, 3]), false);
 });

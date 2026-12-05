@@ -3,7 +3,7 @@
 // aligned face into 512 numbers of length 1. Photos never leave the device.
 // The maths at the top has no browser parts, so face.test.mjs checks it in Node.
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
-const DET = 640;
+export const DET = 640;
 const STRIDES = [8, 16, 32];
 // where ArcFace expects the eyes, nose and mouth corners in its 112 x 112 input
 export const TEMPLATE = [[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366], [41.5493, 92.3655], [70.7299, 92.2041]];
@@ -80,14 +80,52 @@ export function decode(outputs, scale, ox = 0, oy = 0, minScore = 0.5) {
   return faces;
 }
 
+// two outputs of the same model on the same input: is the second one telling the same story?
+export function agrees(a, b) {
+  if (a.length !== b.length) return false;
+  let dot = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    aa += a[i] * a[i];
+    bb += b[i] * b[i];
+  }
+  return dot / Math.sqrt(aa * bb) > 0.999;
+}
+
+// what to look at: the whole photo, and for a big library photo four overlapping 60% tiles,
+// so faces at the back of a crowd are found
+export function regions(W, H, group) {
+  const all = [[0, 0, W, H]];
+  if (group && Math.max(W, H) >= 1000) {
+    const [tw, th] = [Math.round(W * 0.6), Math.round(H * 0.6)];
+    for (const [x, y] of [[0, 0], [W - tw, 0], [0, H - th], [W - tw, H - th]]) all.push([x, y, tw, th]);
+  }
+  return all;
+}
+
+// the faces worth describing, largest first, each with its box as 0..1 of the image
+export function pickFaces(found, W, H) {
+  const usable = nms(found).filter((f) => Math.hypot(f.points[1][0] - f.points[0][0], f.points[1][1] - f.points[0][1]) >= MIN_EYES);
+  usable.sort((p, q) => q.box[2] * q.box[3] - p.box[2] * p.box[3]);
+  return usable.slice(0, 200).map((f) => ({
+    points: f.points,
+    score: f.score,
+    box: [f.box[0] / W, f.box[1] / H, f.box[2] / W, f.box[3] / H].map((v) => Math.round(v * 1000) / 1000),
+  }));
+}
+
 // --- browser part ---
 let ort;
+let finder; // the library the face finder runs in: ort, or the graphics card build
 let detector;
 let embedder;
 
 export async function loadFaceReader(progress = () => {}) {
   progress(15, 'กำลังโหลดตัวประมวลผล…');
   ort = await import(`${ORT}ort.wasm.min.mjs`);
+  finder = ort;
   ort.env.wasm.wasmPaths = ORT;
   // GitHub Pages cannot send the headers that allow threads; ask for one instead of a warning
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
@@ -102,12 +140,43 @@ export async function loadFaceReader(progress = () => {}) {
   await describe(canvasOf(112, 112), TEMPLATE);
 }
 
+let faster;
+
+// Moves the face finder to the graphics card, for adding many photos. Answers true when it did.
+// A card that is missing, fails, or computes different numbers leaves the CPU finder in place.
+// ArcFace stays on the CPU: on WebGPU (1.20.1, NVIDIA, 2026-12-05) it failed to load with the default
+// layout, and with NCHW gave wrong numbers (cosine 0.33 to the CPU's) three times slower.
+// Only called from the admin side: this download is about twice the size of the CPU one.
+export const useGpu = () => (faster ??= switchToGpu().catch((error) => {
+  console.warn('graphics card not used:', error.message ?? error);
+  return false;
+}));
+
+async function switchToGpu() {
+  const adapter = await navigator.gpu?.requestAdapter();
+  // a "fallback" adapter is the CPU pretending to be a card, slower than what we have
+  if (!adapter || adapter.isFallbackAdapter || adapter.info?.isFallbackAdapter) return false;
+  const gpu = await import(`${ORT}ort.webgpu.min.mjs`);
+  gpu.env.wasm.wasmPaths = ORT;
+  gpu.env.wasm.numThreads = 1;
+  const next = await gpu.InferenceSession.create(new URL('models/det_500m.onnx', import.meta.url).href, { executionProviders: [{ name: 'webgpu', preferredLayout: 'NCHW' }] });
+  const values = Float32Array.from({ length: 3 * DET * DET }, (_, k) => Math.sin(k * 0.013) * Math.cos(k * 0.0007));
+  const run = (lib, session) => session.run({ [session.inputNames[0]]: new lib.Tensor('float32', values, [1, 3, DET, DET]) });
+  const [was, now] = [await run(ort, detector), await run(gpu, next)];
+  for (const name of next.outputNames) {
+    if (!agrees(was[name].data, now[name].data)) throw new Error(`different result from ${name}`);
+  }
+  // each library gets tensors made by itself: the finder's by the new one, ArcFace's by the old one
+  [finder, detector] = [gpu, next];
+  return true;
+}
+
 function canvasOf(width, height) {
   return Object.assign(document.createElement('canvas'), { width, height });
 }
 
 // RGB, centred: (v - mean) / std, channel by channel; flip mirrors left and right
-function tensor(canvas, mean, std, flip = false) {
+function tensor(lib, canvas, mean, std, flip = false) {
   const { width: w, height: h } = canvas;
   const px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   const out = new Float32Array(3 * w * h);
@@ -118,7 +187,7 @@ function tensor(canvas, mean, std, flip = false) {
       for (let c = 0; c < 3; c++) out[c * w * h + to] = (px[from + c] - mean) / std;
     }
   }
-  return new ort.Tensor('float32', out, [1, 3, h, w]);
+  return new lib.Tensor('float32', out, [1, 3, h, w]);
 }
 
 // one pass of SCRFD over a region of the photo, scaled to fit 640 x 640 from the top left
@@ -126,7 +195,7 @@ async function detectRegion(photo, x, y, w, h, minScore) {
   const scale = DET / Math.max(w, h);
   const input = canvasOf(DET, DET);
   input.getContext('2d').drawImage(photo, x, y, w, h, 0, 0, w * scale, h * scale);
-  const out = await detector.run({ [detector.inputNames[0]]: tensor(input, 127.5, 128) });
+  const out = await detector.run({ [detector.inputNames[0]]: tensor(finder, input, 127.5, 128) });
   return decode(detector.outputNames.map((n) => out[n]), scale, x, y, minScore);
 }
 
@@ -140,28 +209,20 @@ async function describe(photo, points) {
   // the face and its mirror image: the sum is steadier than either alone (the ArcFace paper's flip test)
   const sum = new Float32Array(512);
   for (const flip of [false, true]) {
-    const out = await embedder.run({ [embedder.inputNames[0]]: tensor(crop, 127.5, 127.5, flip) });
+    const out = await embedder.run({ [embedder.inputNames[0]]: tensor(ort, crop, 127.5, 127.5, flip) });
     out[embedder.outputNames[0]].data.forEach((v, i) => (sum[i] += v));
   }
   return unit(sum);
 }
 
 // Faces in a canvas, largest first, as { d: 512 numbers, box: [x, y, w, h] as 0..1 of the image, score }.
-// group = a library photo: also read four overlapping 60% tiles, so faces at the back of a crowd are found.
+// group = a library photo (see regions)
 async function faces(photo, group) {
   const { width: W, height: H } = photo;
-  const found = await detectRegion(photo, 0, 0, W, H, 0.5);
-  if (group && Math.max(W, H) >= 1000) {
-    const [tw, th] = [Math.round(W * 0.6), Math.round(H * 0.6)];
-    for (const [x, y] of [[0, 0], [W - tw, 0], [0, H - th], [W - tw, H - th]]) found.push(...(await detectRegion(photo, x, y, tw, th, 0.5)));
-  }
-  const usable = nms(found).filter((f) => Math.hypot(f.points[1][0] - f.points[0][0], f.points[1][1] - f.points[0][1]) >= MIN_EYES);
-  usable.sort((p, q) => q.box[2] * q.box[3] - p.box[2] * p.box[3]);
+  const found = [];
+  for (const [x, y, w, h] of regions(W, H, group)) found.push(...(await detectRegion(photo, x, y, w, h, 0.5)));
   const result = [];
-  for (const f of usable.slice(0, 200)) {
-    const box = [f.box[0] / W, f.box[1] / H, f.box[2] / W, f.box[3] / H].map((v) => Math.round(v * 1000) / 1000);
-    result.push({ d: await describe(photo, f.points), box, score: f.score });
-  }
+  for (const f of pickFaces(found, W, H)) result.push({ d: await describe(photo, f.points), box: f.box, score: f.score });
   return result;
 }
 export { faces as readFaces };
