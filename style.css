@@ -140,6 +140,7 @@ label { display: block; font-weight: 700; margin-bottom: 8px; }
 .fx .donate figure:hover { translate: 0 -6px; }
 .donate .way { margin: 0; padding: 12px; font-size: 20px; font-weight: 700; color: #fff; background: #d9480f; }
 .donate .bank .way { background: #123f73; }
+.pay-icon { width: 1.15em; height: 1.15em; margin-right: 6px; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .donate figure img { display: block; width: 100%; height: auto; aspect-ratio: auto; object-fit: contain; }
 .donate figcaption { display: grid; gap: 2px; padding: 0 18px 20px; font-size: 14px; color: #4c4b54; }
 .donate figcaption b { font-size: 19px; color: #16161a; }
