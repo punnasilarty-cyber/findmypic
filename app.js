@@ -161,6 +161,14 @@ async function askRemoval(photoId, button) {
   button.textContent = error ? 'ส่งไม่สำเร็จ' : 'ส่งคำขอแล้ว';
 }
 
+// the site cannot see transfers; this is only the visitor saying so, and nothing is recorded
+$('thanks-go').onclick = () => {
+  $('thanks-go').hidden = true;
+  $('thanks-card').hidden = false;
+  $('thanks-card').scrollIntoView({ block: 'center' });
+  burst();
+};
+
 // a note to the admins; the server takes it only from signed-in people
 $('say-open').onclick = async () => {
   const signed = !!(await sb.auth.getSession()).data.session;
