@@ -768,3 +768,7 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 #access-form .row input { flex: 1 1 240px; min-width: 0; }
 #feedback-bars li { grid-template-columns: 84px 1fr 40px; }
 @media (max-width: 420px) { .memories h2 span { font-size: 76px; } }
+
+.token-keep { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-weight: 700; font-size: 14px; }
+.token-keep input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--yellow); }
+.token-keep small { display: block; font-weight: 400; color: var(--muted); }

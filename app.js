@@ -457,7 +457,7 @@ $('recheck').onclick = async () => {
   $('recheck').disabled = false;
 };
 $('logout').onclick = () => {
-  disconnect();
+  forgetToken();
   fbState('idle');
   return sb.auth.signOut();
 };
@@ -479,10 +479,13 @@ async function refreshAdmin(session) {
   }
   busy(false);
   if (!isStaff) {
+    forgetToken();
+    fbState('idle');
     library = [];
     for (const id of ['library', 'requests', 'closed', 'people', 'kpis', 'days', 'kinds', 'top-groups', 'access-list', 'feedback-bars']) $(id).replaceChildren();
     return;
   }
+  restoreToken();
   await loadAdmin();
 }
 sb.auth.onAuthStateChange((event, session) => {
@@ -757,8 +760,36 @@ function busy(on) {
   $('sync-button').disabled = on || !ready || !isStaff || !fbToken;
 }
 
-// the token lives in this variable only, until the page is closed or the admin signs out
+// the token is kept for this tab (survives a reload); ticking the box keeps it on this device
+// until sign-out
+const TOKEN_KEY = 'findmypic-fb-token';
 let fbToken = null;
+function dropSaved() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+}
+function saveToken() {
+  dropSaved();
+  ($('token-keep').checked ? localStorage : sessionStorage).setItem(TOKEN_KEY, fbToken);
+}
+function forgetToken() {
+  dropSaved();
+  disconnect();
+}
+function restoreToken() {
+  const kept = localStorage.getItem(TOKEN_KEY);
+  const saved = kept ?? sessionStorage.getItem(TOKEN_KEY);
+  // auth events repeat, so leave a connection or a running check alone
+  if (!saved || fbToken || $('sync').dataset.state === 'checking') return;
+  $('token-keep').checked = !!kept;
+  $('token').value = saved;
+  $('sync').requestSubmit();
+}
+$('token-keep').onchange = () => {
+  if (fbToken) saveToken();
+  // unticking must take it off this device even while not connected
+  else if (!$('token-keep').checked) localStorage.removeItem(TOKEN_KEY);
+};
 let stopSync = false;
 const PILL = { idle: 'ยังไม่เชื่อมต่อ', checking: 'กำลังตรวจ…', ok: 'เชื่อมต่อสำเร็จ', fail: 'เชื่อมต่อไม่สำเร็จ', expired: 'หมดอายุ' };
 function fbState(state, message = '') {
@@ -831,6 +862,7 @@ $('sync').onsubmit = async (e) => {
   try {
     const page = await checkToken(token);
     fbToken = token;
+    saveToken();
     $('token').value = '';
     $('token').placeholder = 'เชื่อมต่อแล้ว วางโทเคนใหม่เพื่อเปลี่ยน';
     showPage(page);
@@ -839,6 +871,7 @@ $('sync').onsubmit = async (e) => {
     loadAlbums(token);
   } catch (error) {
     const why = explain(error);
+    if (why.state === 'expired') dropSaved();
     fbState(why.state, why.text);
   }
   busy(false);
