@@ -93,6 +93,15 @@ label { display: block; font-weight: 700; margin-bottom: 8px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .card { border: 1px solid var(--line); border-top: 4px solid var(--yellow); border-radius: 8px; padding: 24px; margin-bottom: 16px; }
 .card h2 { margin-top: 0; font-size: 18px; }
+.cheer { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin: 32px 0 8px; padding: 28px 24px; border-radius: 20px; background: radial-gradient(120% 160% at 0% 0%, #4a3a00, #16161a 60%); border: 1px solid rgba(247, 198, 0, 0.45); color: #fff; }
+.cheer div { flex: 1 1 240px; }
+.cheer h2 { margin: 0 0 4px; font-size: 24px; color: #f7c600; }
+.cheer p { margin: 0; color: #d9d8de; }
+.cheer-heart { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #f7c600; box-shadow: 0 0 32px rgba(247, 198, 0, 0.55); }
+.cheer-heart svg { width: 30px; height: 30px; fill: #16161a; stroke: none; }
+.fx .cheer-heart { animation: beat 2.4s ease-in-out infinite; }
+@keyframes beat { 0%, 70%, 100% { scale: 1; } 80% { scale: 1.12; } 90% { scale: 1; } }
+@media (max-width: 560px) { .cheer { justify-content: center; text-align: center; } .cheer .button { width: 100%; justify-content: center; } }
 [data-page="support"] { text-align: center; }
 .donate { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 24px 0; }
 .donate figure { flex: 0 1 380px; margin: 0; padding: 12px; }
