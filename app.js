@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
 import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink } from './fb.js?v=8825106e';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip, readPages } from './library.js?v=55f39769';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip, readPages, shareBatch } from './library.js?v=31dc5b9b';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 import { boxInFrame, zoomAt } from './hud.js?v=2f8b21fe';
@@ -286,6 +286,7 @@ function zipLabel() {
   const n = toZip().length;
   $('zip-go').hidden = !n;
   $('zip-go').textContent = chosen.size ? `ดาวน์โหลดที่เลือก ${n} รูป (.zip)` : `ดาวน์โหลดทั้งหมด ${n} รูป (.zip)`;
+  phoneLabel();
   $('more-go').hidden = !chosen.size;
   $('more-go').textContent = `ใช่ฉัน ${chosen.size} รูป ค้นเพิ่ม`;
 }
@@ -304,6 +305,53 @@ $('more-go').onclick = async () => {
   const more = found.filter((r) => !before.has(r.photo_id)).length;
   status(more ? `เจอเพิ่ม ${more} รูป ดูในผลด้านล่าง` : 'ไม่เจอรูปเพิ่มจากที่ติ๊ก ลองติ๊กรูปมุมอื่นของคุณ');
 };
+const photoFile = async (r, i) => {
+  const res = await fetch(thumbUrl(r.thumb_path));
+  if (!res.ok) throw new Error(res.status);
+  const name = `findmypic-${String(i + 1).padStart(3, '0')}-${r.name}`.replace(/\.jpe?g$/i, '').replace(/[\\/:*?"<>|\s]+/g, '-');
+  return { name: `${name}.jpg`, bytes: new Uint8Array(await res.arrayBuffer()) };
+};
+
+// straight into the phone's share sheet, so nobody has to unpack a zip
+const toPhone = matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [new File([''], 'a.jpg', { type: 'image/jpeg' })] });
+let shared = { key: '', done: 0, files: null };
+function phoneLabel() {
+  const rows = toZip();
+  const key = rows.map((r) => r.photo_id).join();
+  if (key !== shared.key) shared = { key, done: 0, files: null };
+  $('phone-go').hidden = !toPhone || !rows.length;
+  $('phone-go').textContent = shareBatch(rows.length, shared.done).label;
+}
+$('phone-go').onclick = async () => {
+  const rows = toZip();
+  const state = shared;
+  const { from, to } = shareBatch(rows.length, state.done);
+  $('phone-go').disabled = true;
+  try {
+    if (!state.files) {
+      $('zip-note').textContent = 'กำลังเตรียมรูป…';
+      state.files = await Promise.all(rows.slice(from, to).map(async (r, i) => {
+        const f = await photoFile(r, from + i);
+        return new File([f.bytes], f.name, { type: 'image/jpeg' });
+      }));
+    }
+    await navigator.share({ files: state.files });
+    state.done = to;
+    state.files = null;
+    $('zip-note').textContent = to < rows.length ? `ส่งแล้ว ${to} จาก ${rows.length} รูป กดอีกครั้งเพื่อทำชุดถัดไป` : `ส่งครบ ${rows.length} รูปแล้ว`;
+  } catch (error) {
+    // a slow download uses up the tap the share sheet needs; the files are kept for the next tap
+    if (error.name === 'NotAllowedError' && state.files) $('zip-note').textContent = 'รูปพร้อมแล้ว กดปุ่มอีกครั้ง';
+    else if (error.name === 'AbortError') $('zip-note').textContent = '';
+    else {
+      console.error(error.message);
+      $('zip-note').textContent = 'ส่งเข้ามือถือไม่ได้ ใช้ปุ่มดาวน์โหลด .zip แทน';
+    }
+  }
+  $('phone-go').disabled = false;
+  phoneLabel();
+};
+
 $('zip-go').onclick = async () => {
   const rows = toZip();
   const files = [];
@@ -311,10 +359,7 @@ $('zip-go').onclick = async () => {
   for (const [i, r] of rows.entries()) {
     $('zip-note').textContent = `กำลังรวมรูป ${i + 1}/${rows.length}…`;
     try {
-      const res = await fetch(thumbUrl(r.thumb_path));
-      if (!res.ok) throw new Error(res.status);
-      const name = `findmypic-${String(i + 1).padStart(3, '0')}-${r.name}`.replace(/\.jpe?g$/i, '').replace(/[\\/:*?"<>|\s]+/g, '-');
-      files.push({ name: `${name}.jpg`, bytes: new Uint8Array(await res.arrayBuffer()) });
+      files.push(await photoFile(r, i));
     } catch (error) {
       console.error(r.photo_id, error.message);
     }

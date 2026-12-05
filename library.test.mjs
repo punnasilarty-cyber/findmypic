@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, space } from './library.js';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, space, shareBatch } from './library.js';
 
 const photos = [
   { id: 'fb:1', name: 'กีฬาสี', hidden: false, indexed_at: '2026-01-01', faces: 5 },
@@ -130,4 +130,9 @@ test('paged reading keeps every row in order, whatever the total', async () => {
     const all = Array.from({ length: total }, (_, i) => i);
     assert.deepEqual(await readPages(async (from, to) => all.slice(from, to + 1), 10, 4), all);
   }
+});
+
+test('photos go to the phone ten at a time, then start over', () => {
+  assert.deepEqual([shareBatch(24, 0), shareBatch(24, 20), shareBatch(24, 24)].map((b) => [b.from, b.to]), [[0, 10], [20, 24], [0, 10]]);
+  assert.match(shareBatch(3, 0).label, /\(3 รูป\)/);
 });

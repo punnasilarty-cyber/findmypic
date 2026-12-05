@@ -218,3 +218,11 @@ export async function readPages(page, size = 1000, at = 4) {
     }
   }
 }
+
+// Phones take only a few files per share sheet (Chrome allows 10), so they go a handful at a time.
+export const shareBatch = (total, done) => {
+  const from = done >= total ? 0 : done;
+  const to = Math.min(from + 10, total);
+  const which = total <= 10 ? `${total} รูป` : `รูปที่ ${from + 1}–${to} จาก ${total}`;
+  return { from, to, label: `บันทึก/แชร์ลงมือถือ (${which})` };
+};

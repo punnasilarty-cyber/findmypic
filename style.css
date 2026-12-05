@@ -964,6 +964,8 @@ html.fx .memories[open] .memories-card { animation: rise 0.6s var(--ease) both; 
 .zip-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .zip-bar:has(#zip-go[hidden]) { display: none; }
 .zip-bar .note { margin: 0; }
+/* on a phone the zip is the second choice */
+#phone-go:not([hidden]) + #zip-go { background: transparent; color: inherit; border: 1px solid currentColor; box-shadow: none; }
 .results-head h2 { text-align: center; width: 100%; }
 .zip-bar { justify-content: center; }
 .results-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 12px; }
