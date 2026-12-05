@@ -1069,8 +1069,7 @@ async function loadRequests() {
   ]);
   waitingRequests = rows.length;
   $('req-count').textContent = rows.length ? `${rows.length} รายการ` : '';
-  $('req-badge').hidden = !rows.length;
-  $('req-badge').textContent = rows.length;
+  tabBadge();
   const card = (r, ...extra) => el('div', { className: 'item' },
     el('a', { href: facebookLink(r.photos.fb_link) ?? thumbUrl(r.photos.thumb_path), target: '_blank', rel: 'noopener' },
       el('img', { src: thumbUrl(r.photos.thumb_path), alt: r.photos.name })),
@@ -1102,9 +1101,20 @@ async function loadRequests() {
 }
 
 // --- admin: notes from users ---
+// the tab holds both removal requests and users' notes, so its number counts both
+let waitingNotes = 0;
+function tabBadge() {
+  const n = waitingRequests + waitingNotes;
+  $('req-badge').hidden = !n;
+  $('req-badge').textContent = n;
+  $('req-badge').title = `คำขอลบ ${waitingRequests} · ติชม ${waitingNotes}`;
+}
 async function loadNotes() {
-  const rows = must(await sb.from('feedback').select('id, message, at').eq('done', false).order('at', { ascending: false }).limit(100));
-  $('note-count').textContent = rows.length ? `${rows.length} ข้อความ` : '';
+  const { data: rows, count, error } = await sb.from('feedback').select('id, message, at', { count: 'exact' }).eq('done', false).order('at', { ascending: false }).limit(100);
+  if (error) throw error;
+  waitingNotes = count ?? rows.length;
+  tabBadge();
+  $('note-count').textContent = waitingNotes ? `${waitingNotes} ข้อความ` : '';
   $('notes').replaceChildren(...(rows.length ? rows.map((n) => {
     const read = el('button', { className: 'button small', type: 'button', textContent: 'อ่านแล้ว' });
     read.onclick = async () => {
