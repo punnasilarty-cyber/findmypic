@@ -67,6 +67,7 @@ footer a { color: #fff; }
 footer .draft { color: var(--yellow); }
 .beta { margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: #f7c600; color: #16161a; font-size: 10px; font-style: normal; letter-spacing: 0.06em; vertical-align: 2px; }
 .users { margin: 16px 0 0; text-align: center; font-weight: 600; }
+.substats { margin: 14px 0 0; text-align: center; font-size: 13px; opacity: .65; }
 
 /* --- controls: yellow is the thing to press, white is the other choice --- */
 .button, .upload span {
