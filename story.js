@@ -172,7 +172,7 @@ uniform mediump vec2 uBlur; // the same precision as in the fragment shader
 uniform float uBend, uAspect;
 varying vec2 vUv;
 void main() {
-  vec2 g = q * (1.0 + 1.6 * abs(uBlur)); // room for the smear outside the card
+  vec2 g = q * (1.02 + 1.6 * abs(uBlur)); // room for the soft edge and the smear outside the card
   vUv = g + 0.5;
   vec3 p = uC + uX * g.x + uY * g.y + uN * uBend * (g.x * g.x - 0.08);
   gl_Position = vec4(p.x * ${FOCAL.toFixed(1)} / uAspect, p.y * ${FOCAL.toFixed(1)}, 0.0, ${DISTANCE.toFixed(1)} - p.z);
@@ -215,7 +215,7 @@ void main() {
 
 function start(story) {
   const canvas = story.querySelector('canvas');
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: true, powerPreference: 'high-performance' });
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'high-performance' });
   if (!gl) return; // the old hero stays
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
@@ -288,6 +288,11 @@ function start(story) {
   const draw = (now) => {
     frame = 0;
     if (!visible) return;
+    // on 120-180 Hz screens draw every other refresh: an even pace looks smoother than a missed one
+    if (now - last < 10) {
+      frame = requestAnimationFrame(draw);
+      return;
+    }
     born ||= now;
     const time = (now - born) / 1000;
     const dt = Math.min(50, now - last || 16);

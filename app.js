@@ -1255,7 +1255,7 @@ let pending = null;
 let lastQuery = null; // the combined 512 numbers, kept only on this page to search again wider
 let searchedAt = 'normal';
 function refreshButton() {
-  $('selfie').disabled = scanning;
+  $('selfie').disabled = $('cam-open').disabled = $('upload-open').disabled = scanning;
 }
 function clearShots() {
   for (const img of $('shots').querySelectorAll('img')) URL.revokeObjectURL(img.src);
@@ -1340,6 +1340,43 @@ $('selfie').onchange = (e) => {
   e.target.value = '';
   if (files.length) pick(files);
 };
+$('upload-open').onclick = () => $('selfie').click();
+$('selfie-camera').onchange = $('selfie').onchange;
+
+// one still from the live camera, then it goes the same way as a chosen file
+let camera = null;
+$('cam').onclose = () => {
+  camera?.getTracks().forEach((t) => t.stop());
+  camera = null;
+};
+addEventListener('hashchange', () => $('cam').close());
+$('cam-close').onclick = () => $('cam').close();
+$('cam-open').onclick = async () => {
+  if (!navigator.mediaDevices?.getUserMedia) return $('selfie-camera').click();
+  $('cam-open').disabled = true; // a second press while the browser asks would leave a camera on
+  const from = location.hash;
+  try {
+    camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+  } catch {
+    return status('เปิดกล้องไม่ได้ อนุญาตให้ใช้กล้อง หรือกด "เลือกรูป" แทน');
+  } finally {
+    refreshButton();
+  }
+  if (location.hash !== from) return $('cam').onclose();
+  $('cam-video').srcObject = camera;
+  $('cam').showModal();
+};
+$('cam-shoot').onclick = () => {
+  const video = $('cam-video');
+  if (!video.videoWidth) return; // no picture from the camera yet
+  const canvas = el('canvas', { width: video.videoWidth, height: video.videoHeight });
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  canvas.toBlob((blob) => {
+    $('cam').close();
+    pick([new File([blob], 'camera.jpg', { type: 'image/jpeg' })]);
+  }, 'image/jpeg', 0.92);
+};
+
 // the biggest face in each photo, most likely its owner
 const biggest = (faces) => faces.reduce((a, b) => (b.box[2] * b.box[3] > a.box[2] * a.box[3] ? b : a));
 async function useFiles(files) {

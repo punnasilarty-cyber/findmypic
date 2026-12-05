@@ -972,3 +972,14 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
   .story:not([hidden]) ~ .stats dt { font-size: 17px; }
   .story:not([hidden]) ~ .stats #stat-updated { font-size: 48px; }
 }
+
+/* search: two ways to give a face photo */
+.sources { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.sources .button { justify-content: center; min-height: 52px; margin: 0; font-size: 17px; }
+.sources svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cam { width: min(92vw, 520px); padding: 16px; border: 0; border-radius: 20px; background: #15151a; color: #fff; text-align: center; }
+.cam::backdrop { background: rgba(8, 8, 12, 0.8); }
+.cam video { width: 100%; max-height: 60vh; border-radius: 12px; background: #000; transform: scaleX(-1); }
+.cam p { margin: 10px 0; font-size: 14px; color: #cfced6; }
+.cam div { display: flex; justify-content: center; gap: 10px; }
+.cam .button:not(.primary) { background: transparent; border-color: #55545f; color: #fff; }

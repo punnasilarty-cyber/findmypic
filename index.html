@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=e94ae3ac">
+  <link rel="stylesheet" href="style.css?v=1c33f3f1">
 </head>
 <body>
   <div id="boot">
@@ -26,6 +26,7 @@
   <noscript><style>#boot { display: none; } html.booting { overflow: auto; }</style></noscript>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-crowd" viewBox="0 0 80 50"><g fill="currentColor" stroke="none"><circle cx="18" cy="22" r="8"/><path d="M4 50c0-11 6-18 14-18s14 7 14 18z"/><circle cx="62" cy="22" r="8"/><path d="M48 50c0-11 6-18 14-18s14 7 14 18z"/><circle cx="40" cy="16" r="10"/><path d="M22 50c0-14 8-22 18-22s18 8 18 22z"/></g></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 15v5h16v-5"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
     <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></symbol>
@@ -186,6 +187,20 @@
             <span class="drop-text"><b>เลือกรูปหน้าของคุณ 1–5 รูป</b><small>ลากมาวางได้ · ต่างมุม ต่างแสง ช่วยให้เจอมากขึ้น</small></span>
           </label>
           <ul class="shots" id="shots" aria-label="รูปที่ใช้ค้น" hidden></ul>
+          <div class="sources">
+            <button type="button" class="button primary" id="cam-open" disabled><svg aria-hidden="true"><use href="#i-camera"/></svg>ถ่ายรูป</button>
+            <button type="button" class="button" id="upload-open" disabled><svg aria-hidden="true"><use href="#i-upload"/></svg>เลือกรูป</button>
+          </div>
+          <!-- for browsers with no live camera: the phone's own camera app -->
+          <input type="file" id="selfie-camera" accept="image/*" capture="user" hidden>
+          <dialog class="cam" id="cam" aria-label="ถ่ายรูปหน้าของคุณ">
+            <video id="cam-video" autoplay muted playsinline></video>
+            <p>มองกล้องตรง ๆ ในที่สว่าง ให้อยู่ในภาพคนเดียว</p>
+            <div>
+              <button type="button" class="button primary" id="cam-shoot">กดถ่าย</button>
+              <button type="button" class="button" id="cam-close">ยกเลิก</button>
+            </div>
+          </dialog>
         <details class="selfie-tips" id="selfie-tips">
           <summary>รูปแบบไหนค้นได้ดี</summary>
           <ul>
@@ -502,7 +517,7 @@
   <script src="boot.js?v=427f79bf"></script>
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
-  <script type="module" src="story.js?v=bd5b151c"></script>
-  <script type="module" src="app.js?v=f7d95f4f"></script>
+  <script type="module" src="story.js?v=5387626e"></script>
+  <script type="module" src="app.js?v=bb20e21e"></script>
 </body>
 </html>
