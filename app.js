@@ -161,6 +161,27 @@ async function askRemoval(photoId, button) {
   button.textContent = error ? 'ส่งไม่สำเร็จ' : 'ส่งคำขอแล้ว';
 }
 
+// a note to the admins; the server takes it only from signed-in people
+$('say-open').onclick = async () => {
+  const signed = !!(await sb.auth.getSession()).data.session;
+  $('say-text').disabled = $('say-send').disabled = !signed;
+  $('say-status').textContent = signed ? '' : 'เข้าสู่ระบบที่หน้า "ค้นหาใบหน้า" ก่อน จึงจะส่งได้';
+  $('say').showModal();
+};
+$('say-close').onclick = () => $('say').close();
+$('say-form').onsubmit = async (event) => {
+  event.preventDefault();
+  const message = $('say-text').value.trim();
+  if (!message) return;
+  $('say-send').disabled = true;
+  $('say-status').textContent = 'กำลังส่ง…';
+  const { data, error } = await sb.rpc('send_feedback', { message });
+  const sent = !error && data;
+  if (sent) $('say-text').value = '';
+  $('say-status').textContent = error ? 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' : sent ? 'ส่งแล้ว ขอบคุณครับ' : 'วันนี้ส่งครบ 5 ข้อความแล้ว';
+  $('say-send').disabled = false;
+};
+
 // where a photo came from: the post and what it said, the album, and the photo itself on Facebook
 function source(r) {
   const outside = (href, textContent) => el('a', { href: facebookLink(href), textContent, target: '_blank', rel: 'noopener' });
@@ -680,7 +701,7 @@ async function refreshAdmin(session) {
     forgetToken();
     fbState('idle');
     library = [];
-    for (const id of ['library', 'requests', 'closed', 'people', 'kpis', 'days', 'kinds', 'top-groups', 'access-list', 'feedback-bars']) $(id).replaceChildren();
+    for (const id of ['library', 'requests', 'closed', 'people', 'kpis', 'days', 'kinds', 'top-groups', 'access-list', 'feedback-bars', 'notes']) $(id).replaceChildren();
     return;
   }
   restoreToken();
@@ -754,7 +775,7 @@ $('space-check').onclick = () => checkSpace();
 let libraryOk = false;
 // each part loads on its own: one that fails is named, the rest still show
 async function loadAdmin() {
-  const parts = [['รายการรูป', loadLibrary], ['คำขอลบ', loadRequests], ['ผู้ใช้', loadPeople], ['การเข้าถึง', loadAccess], ['พื้นที่', checkSpace]];
+  const parts = [['รายการรูป', loadLibrary], ['คำขอลบ', loadRequests], ['ผู้ใช้', loadPeople], ['การเข้าถึง', loadAccess], ['พื้นที่', checkSpace], ['ข้อความจากผู้ใช้', loadNotes]];
   const done = await Promise.allSettled(parts.map(([, load]) => load()));
   libraryOk = done[0].status === 'fulfilled';
   const failed = parts.filter((_, i) => done[i].status === 'rejected').map(([name]) => name);
@@ -1017,6 +1038,23 @@ async function loadRequests() {
   $('closed').replaceChildren(...(closed.length
     ? closed.map((r) => card(r, el('span', { className: 'badge wait', textContent: r.photos.hidden ? 'ซ่อนรูปแล้ว' : 'เก็บรูปไว้' })))
     : none('ยังไม่มี')));
+}
+
+// --- admin: notes from users ---
+async function loadNotes() {
+  const rows = must(await sb.from('feedback').select('id, message, at').eq('done', false).order('at', { ascending: false }).limit(100));
+  $('note-count').textContent = rows.length ? `${rows.length} ข้อความ` : '';
+  $('notes').replaceChildren(...(rows.length ? rows.map((n) => {
+    const read = el('button', { className: 'button small', type: 'button', textContent: 'อ่านแล้ว' });
+    read.onclick = async () => {
+      read.disabled = true;
+      must(await sb.from('feedback').update({ done: true }).eq('id', n.id));
+      await loadNotes();
+    };
+    return el('div', { className: 'item' },
+      el('div', { className: 'grow' }, el('div', { textContent: n.message }), el('div', { className: 'meta', textContent: date(n.at) })),
+      read);
+  }) : [el('p', { className: 'note', textContent: 'ยังไม่มีข้อความ' })]));
 }
 
 // --- admin: adding photos ---

@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=2651b3e7">
+  <link rel="stylesheet" href="style.css?v=cf341ada">
 </head>
 <body>
   <div id="boot">
@@ -492,6 +492,8 @@
             <div id="requests" class="list"></div>
             <h2>ปิดแล้ว (20 รายการล่าสุด)</h2>
             <div id="closed" class="list"></div>
+            <h2>แจ้งปัญหา / ติชม <span class="count" id="note-count"></span></h2>
+            <div id="notes" class="list"></div>
           </div>
 
           <div data-panel="users" hidden>
@@ -554,6 +556,20 @@
     <div class="viewer-info" id="viewer-info"></div>
   </dialog>
 
+  <dialog id="say" class="say" aria-labelledby="say-title">
+    <form id="say-form">
+      <h2 id="say-title">แจ้งปัญหา / ติชม</h2>
+      <label for="say-text">ติดตรงไหน หรืออยากให้ปรับอะไร</label>
+      <textarea id="say-text" rows="5" maxlength="500" required></textarea>
+      <p class="note">อย่าใส่รหัสผ่านหรือข้อมูลส่วนตัว · ส่งได้วันละ 5 ข้อความ</p>
+      <p class="note" id="say-status" role="status" aria-live="polite"></p>
+      <div class="row">
+        <button class="button primary" id="say-send">ส่ง</button>
+        <button type="button" class="button" id="say-close">ปิด</button>
+      </div>
+    </form>
+  </dialog>
+
   <footer>
     <div class="foot">
       <section>
@@ -569,6 +585,7 @@
       <section>
         <p><b>เมนู</b></p>
         <p><a href="privacy.html">ความเป็นส่วนตัว</a></p>
+        <p><button type="button" class="button small" id="say-open">แจ้งปัญหา / ติชม</button></p>
         <p><a class="button small" href="#/support">สนับสนุนเว็บนี้</a></p>
         <p><button type="button" class="button small" id="install" hidden>ติดตั้งเป็นแอปบนเครื่องนี้</button></p>
         <p id="install-ios" hidden>ติดตั้งบน iPhone: กดปุ่มแชร์ใน Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"</p>
@@ -581,6 +598,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=95470428"></script>
-  <script type="module" src="app.js?v=03328056"></script>
+  <script type="module" src="app.js?v=b0fca1dd"></script>
 </body>
 </html>

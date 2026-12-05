@@ -1066,3 +1066,11 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 .fx .story .story-foot .button.primary { position: relative; }
 .fx .story .story-foot .button.primary::after { content: ''; position: absolute; inset: -2px; border: 2px solid var(--yellow); border-radius: 99px; pointer-events: none; animation: invite 2.4s ease-out infinite; }
 @keyframes invite { 0% { opacity: 0.9; transform: none; } 70%, 100% { opacity: 0; transform: scale(1.18, 1.5); } }
+
+/* the note-to-admin box */
+.say { width: min(92vw, 460px); padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--text); }
+.say::backdrop { background: rgba(8, 8, 12, 0.8); }
+.say h2 { margin-top: 0; }
+.say textarea { display: block; width: 100%; margin: 6px 0 10px; padding: 10px; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; resize: vertical; }
+.say .row { display: flex; flex-wrap: wrap; gap: 10px; }
+#notes .grow div:first-child { white-space: pre-wrap; overflow-wrap: anywhere; }
