@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=de779e00">
+  <link rel="stylesheet" href="style.css?v=e86c28d7">
 </head>
 <body>
   <div id="boot">
@@ -246,7 +246,7 @@
               <button type="button" class="button" id="cam-close">ยกเลิก</button>
             </div>
           </dialog>
-        <details class="selfie-tips" id="selfie-tips">
+        <details class="selfie-tips" id="selfie-tips" open>
           <summary>รูปแบบไหนค้นได้ดี</summary>
           <ul>
             <li class="good"><svg viewBox="0 0 64 64" aria-hidden="true" class="front"><circle cx="32" cy="30" r="17"/><path d="M25 27h.1M39 27h.1M26 37q6 5 12 0"/><path d="M10 62c2-10 11-14 22-14s20 4 22 14"/></svg><span><b>✓</b> หน้าตรง สว่าง</span></li>
@@ -254,6 +254,17 @@
             <li class="poor"><svg viewBox="0 0 64 64" aria-hidden="true" class="side"><path d="M36 13c-11 0-18 8-18 17l-5 8h6c0 6 3 9 9 9h4M36 13c8 0 14 7 14 17s-6 17-14 17M25 27h.1"/><path d="M10 62c2-10 11-14 22-14s20 4 22 14"/></svg><span><b>✕</b> หันข้าง</span></li>
             <li class="poor"><svg viewBox="0 0 64 64" aria-hidden="true" class="mask"><circle cx="32" cy="30" r="17"/><path d="M25 25h.1M39 25h.1"/><rect x="20" y="32" width="24" height="13" rx="5" class="shade"/><path d="M20 35l-5-4M44 35l5-4"/><path d="M10 62c2-10 11-14 22-14s20 4 22 14"/></svg><span><b>✕</b> มีของบังหน้า</span></li>
           </ul>
+          <ol class="tips-list">
+            <li><b>ใช้ 3–5 รูป</b> ต่างมุมและต่างแสง (หน้าตรง หันเฉียงเล็กน้อย ในร่ม กลางแจ้ง) จะเจอรูปมากกว่าใช้รูปเดียว</li>
+            <li><b>ให้หน้าใหญ่ในภาพ</b> หน้าควรกินพื้นที่อย่างน้อยหนึ่งในสามของภาพ ไม่ใช่ภาพไกลทั้งตัว</li>
+            <li><b>แสงอยู่ที่หน้า</b> หันหน้าเข้าหาแสง ไม่ยืนหลังแสง ไม่มีเงาพาดหน้า</li>
+            <li><b>คนเดียวในภาพ</b> ถ้าเป็นรูปหมู่ ระบบอาจเลือกหน้าผิดคน</li>
+            <li><b>เห็นหน้าครบ</b> ไม่ใส่แมสก์ แว่นดำ หรือหมวกที่บังตา ถ้าปกติใส่แว่นให้ใส่ด้วยทั้งหมด</li>
+            <li><b>ไม่ใช้ฟิลเตอร์</b> รูปแต่งหน้า ฟิลเตอร์ความงาม หรือสติกเกอร์ทำให้ใบหน้าเพี้ยนจากรูปกิจกรรมจริง</li>
+            <li><b>ใช้รูปล่าสุด</b> ที่หน้าตาใกล้กับตอนนี้ ทรงผมหรือรูปหน้าที่เปลี่ยนมาก ๆ อาจค้นไม่เจอ</li>
+            <li><b>ไฟล์ภาพคมชัด</b> ไม่เบลอ ไม่ใช่รูปที่ถูกบีบจนแตก ถ่ายใหม่ด้วยกล้องหน้าแล้วเลือกใช้ก็ได้</li>
+          </ol>
+          <p class="tips-note">ถ้าไม่เจอ ลองเพิ่มรูปต่างมุม แล้วกด "ใช่รูปเรา" ที่รูปที่เจอ ระบบจะใช้รูปนั้นช่วยหาต่อ</p>
         </details>
         <p id="status" role="status" aria-live="polite">กำลังโหลดตัวอ่านใบหน้า…</p>
         <progress id="search-progress" class="search-progress" aria-label="ความคืบหน้าการค้น" hidden></progress>
