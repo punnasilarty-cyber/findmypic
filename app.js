@@ -563,8 +563,15 @@ function showPhoto(i) {
   // the admin library opens here too: no match, so nothing about "me"
   $('viewer-ring').hidden = $('viewer-notme').hidden = $('viewer-remove').hidden = r.distance == null;
   Object.assign($('viewer-remove'), { textContent: 'แจ้งลบรูปนี้', disabled: false });
-  $('viewer-img').src = thumbUrl(r.thumb_path);
-  $('viewer-img').alt = r.name;
+  // an <img> keeps showing the old photo until the new one arrives: hide it so the new ring never sits on it
+  const img = $('viewer-img');
+  $('viewer-photo').classList.add('loading');
+  $('viewer-photo').classList.remove('failed');
+  img.onload = () => $('viewer-photo').classList.remove('loading');
+  img.onerror = () => $('viewer-photo').classList.replace('loading', 'failed'); // no ring without a photo
+  img.src = thumbUrl(r.thumb_path);
+  img.alt = r.name;
+  for (const next of [viewing[at - 1], viewing[at + 1]]) if (next) new Image().src = thumbUrl(next.thumb_path);
   if (r.box) placeRing($('viewer-box'), r.box);
   $('viewer-box').hidden = !r.box || !ringsOn;
   $('viewer-count').textContent = `รูป ${at + 1} จาก ${viewing.length}`;
