@@ -1982,6 +1982,18 @@ async function startReader() {
 }
 }
 
-// the page is usable now: the loading screen does not wait for the face reader
 route();
-boot(100);
+// What the loading screen waits for is what the first page really needs:
+//  home    the pictures of the card show (story.js reports how many have arrived), so the show starts smooth
+//  search and admin    the face reader, which reports its own steps through loadModels
+//  anything else    nothing: it opens at once
+const landing = location.hash.replace(/^#\/?/, '');
+const story = document.getElementById('story');
+if (!PAGES.includes(landing) || landing === '') {
+  if (story && !story.hidden) {
+    const show = ({ percent }) => boot(percent, percent < 100 ? 'กำลังโหลดรูปกิจกรรม…' : 'พร้อมแล้ว');
+    show(window.__story ?? { percent: 10 });
+    addEventListener('findmypic-story', (e) => show(e.detail));
+    setTimeout(() => boot(100), 12000); // never lock anyone out
+  } else boot(100);
+} else if (landing !== 'search' && landing !== 'admin') boot(100);

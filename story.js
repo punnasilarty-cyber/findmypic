@@ -192,10 +192,17 @@ void main() {
   gl_FragColor = vec4(colour * uLight, cover) / 6.0 * uAlpha;
 }`;
 
+// how far the pictures have come, for the loading screen (app.js shows it); read by anyone who starts late
+const report = (percent) => {
+  window.__story = { percent };
+  dispatchEvent(new CustomEvent('findmypic-story', { detail: { percent } }));
+};
+
 function start(story) {
+  report(10);
   const canvas = story.querySelector('canvas');
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'high-performance' });
-  if (!gl) return; // the old hero stays
+  if (!gl) return report(100); // the old hero stays
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
     const shader = gl.createShader(type);
@@ -204,7 +211,7 @@ function start(story) {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.warn('story:', gl.getProgramInfoLog(program));
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return report(100), console.warn('story:', gl.getProgramInfoLog(program));
   gl.useProgram(program);
 
   // a card is a strip of 10 slices, so it can bend
@@ -240,6 +247,16 @@ function start(story) {
   };
   // photos are fetched for as many cards as are on screen: more only if the screen turns wide
   let asked = 0;
+  // the show starts only when the first set of pictures is in the card sheet, so no picture is fetched,
+  // decoded or uploaded while the cards are flying (that was the stutter at the drum)
+  let loaded = false;
+  let arrived = 0;
+  const finish = () => {
+    if (loaded) return;
+    loaded = true;
+    report(100);
+  };
+  setTimeout(finish, 9000); // a slow connection must not hold the page: the rest of the cards fill in dark, then light up
   const fill = async (n) => {
     if (n <= asked) return;
     let from = asked;
@@ -252,15 +269,17 @@ function start(story) {
         crop(cell, await image(`${SUPABASE_URL}/storage/v1/object/public/thumbs/${id}.jpg`));
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, (i % CELLS) * 256, Math.floor(i / CELLS) * 256, gl.RGBA, gl.UNSIGNED_BYTE, cell);
-      }));
+      }).map((one) => one.finally(() => !loaded && report(10 + Math.round((85 * ++arrived) / n)))));
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.generateMipmap(gl.TEXTURE_2D);
     }
+    finish();
   };
 
   const old = document.querySelector('.show');
   story.hidden = false;
   old.hidden = true;
+  fill(canvas.clientWidth < canvas.clientHeight ? 35 : 48);
   canvas.addEventListener('webglcontextlost', () => { story.hidden = true; old.hidden = false; });
 
   const header = document.querySelector('.top');
@@ -283,6 +302,10 @@ function start(story) {
   const draw = (now) => {
     frame = 0;
     if (!visible) return;
+    if (!loaded) { // wait for the pictures: the loading screen is still up
+      frame = requestAnimationFrame(draw);
+      return;
+    }
     // on 120-180 Hz screens draw every other refresh: an even pace looks smoother than a missed one
     if (now - last < 10) {
       frame = requestAnimationFrame(draw);
