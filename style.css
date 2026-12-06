@@ -715,6 +715,10 @@ html.booting body > :not(#boot) *, html.booting body > :not(#boot) *::before, ht
 .photo-viewer .button { background: #2b2b31; border-color: #3a3a42; color: #fff; }
 .photo-viewer .button:hover { background: #3a3a42; }
 #results.no-rings .ring { display: none; }
+/* the ring switch: solid yellow while on, yellow outline while off */
+#rings, #viewer-ring { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 2px solid var(--yellow); font-weight: 700; }
+#rings::before, #viewer-ring::before { content: ''; width: 14px; height: 14px; border: 2.5px solid currentColor; border-radius: 50%; }
+#rings[aria-pressed="true"], #viewer-ring[aria-pressed="true"] { background: var(--yellow); color: #111; }
 .viewer-stage { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; min-height: 0; padding: 0 8px; touch-action: none; overflow: hidden; }
 .viewer-stage .viewer-nav { position: relative; z-index: 1; }
 .viewer-stage.zoomed .viewer-photo { cursor: grab; }

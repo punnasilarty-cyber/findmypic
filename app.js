@@ -593,6 +593,7 @@ let ringsOn = localStorage.getItem('findmypic-rings') !== 'off';
 function showRings() {
   $('rings').textContent = $('viewer-ring').textContent = `วงหน้า: ${ringsOn ? 'เปิด' : 'ปิด'}`;
   $('results').classList.toggle('no-rings', !ringsOn);
+  for (const id of ['rings', 'viewer-ring']) $(id).setAttribute('aria-pressed', ringsOn);
   $('viewer-box').hidden = !ringsOn || !viewing[at]?.box;
 }
 showRings();
