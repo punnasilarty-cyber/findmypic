@@ -1152,3 +1152,5 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 #install-bar .button { background: #16161a; border-color: #16161a; color: #fff; }
 #install-bar #install-go[hidden] { display: none; }
 #install-x { border: 0; background: none; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.help-video { margin: 24px 0 8px; text-align: center; }
+.help-video .button { width: 100%; max-width: 420px; justify-content: center; }
