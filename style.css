@@ -1155,3 +1155,8 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 .help-video { margin: 24px 0 8px; text-align: center; }
 .help-video .button { width: 100%; max-width: 420px; justify-content: center; }
 #feedback-bars li { grid-template-columns: 64px 1fr 64px; }
+/* touch: a tap is a tap (no double-tap-zoom wait), and the button answers at once */
+a, button, summary, label, select, input, .button, .upload span { touch-action: manipulation; -webkit-tap-highlight-color: rgba(247, 198, 0, 0.35); }
+.button:active, .upload span:active { background: var(--soft); border-color: var(--black); transition: none; }
+.button.primary:active, .upload span:active { background: var(--yellow-deep); }
+
