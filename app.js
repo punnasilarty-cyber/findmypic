@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
-import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
+import { loadFaceReader, readFaces, useGpu, ORT } from './face.js?v=cec8e369';
 import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink } from './fb.js?v=8825106e';
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch } from './library.js?v=3e20ad9c';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
@@ -1997,3 +1997,19 @@ if (!PAGES.includes(landing) || landing === '') {
     setTimeout(() => boot(100), 12000); // never lock anyone out
   } else boot(100);
 } else if (landing !== 'search' && landing !== 'admin') boot(100);
+
+// While someone looks at the home page, the face reader's files (about 27 MB) download quietly into the
+// offline cache, so the search page opens ready instead of making them wait. Network only: nothing is
+// started on the main thread, so the card show stays smooth. Once per device (sw.js keeps them), and not
+// for someone who asked their phone to save data.
+if (!navigator.connection?.saveData) {
+  const warm = () => {
+    if (readerStarted) return;
+    for (const url of ['models/det_500m.onnx', 'models/w600k_mbf.onnx', `${ORT}ort.wasm.min.mjs`, `${ORT}ort-wasm-simd-threaded.mjs`, `${ORT}ort-wasm-simd-threaded.wasm`]) {
+      fetch(url).then((res) => res.arrayBuffer()).catch(() => {});
+    }
+  };
+  const later = () => setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warm), 3000);
+  if (document.readyState === 'complete') later();
+  else addEventListener('load', later, { once: true });
+}

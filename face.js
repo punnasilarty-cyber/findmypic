@@ -2,7 +2,7 @@
 // SCRFD-500M finds faces and five landmarks, ArcFace (MobileFaceNet, WebFace600K) turns each
 // aligned face into 512 numbers of length 1. Photos never leave the device.
 // The maths at the top has no browser parts, so face.test.mjs checks it in Node.
-const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+export const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
 export const DET = 640;
 const STRIDES = [8, 16, 32];
 // where ArcFace expects the eyes, nose and mouth corners in its 112 x 112 input

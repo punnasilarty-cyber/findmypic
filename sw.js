@@ -9,7 +9,8 @@ const lasting = (url) => (url.origin === location.origin
   : url.origin === 'https://cdn.jsdelivr.net' && url.pathname.startsWith('/npm/onnxruntime-web@'));
 
 addEventListener('install', () => skipWaiting());
-addEventListener('activate', (e) => e.waitUntil(caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n))))));
+// clients.claim: a first visit is served by this worker too, so files fetched early (app.js warms the face reader) are kept
+addEventListener('activate', (e) => e.waitUntil(caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n)))).then(() => clients.claim())));
 
 addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
