@@ -59,8 +59,7 @@ function route() {
     document.querySelector(`[data-route="${page}"]`)?.setAttribute('aria-current', 'page');
     scrollTo({ top: 0, behavior: 'instant' });
   };
-  // a view transition snapshots the whole page, canvas included: heavy on a phone, so a touch screen just switches
-  if (motionOn() && document.startViewTransition && !matchMedia('(pointer: coarse)').matches) document.startViewTransition(show);
+  if (motionOn() && document.startViewTransition) document.startViewTransition(show);
   else show();
   if (page === '' || page === 'search') loadStats();
   if ((page === 'search' || page === 'admin') && !readerStarted) {

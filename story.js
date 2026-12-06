@@ -277,8 +277,6 @@ function start(story) {
   const shown = {};
   let average = 16;
   let lite = false;
-  // a touch screen starts light: sharp cards, no motion smear (the heaviest part), 1 pixel per CSS pixel; smooth beats fancy
-  const phone = matchMedia('(pointer: coarse)').matches;
   const project = ([x, y, z]) => { const w = Math.max(0.5, DISTANCE - z); return [(x * FOCAL) / w, (y * FOCAL) / w]; };
   const add = (a, b, k) => a.map((v, i) => v + b[i] * k);
 
@@ -315,7 +313,7 @@ function start(story) {
       average = pace(average, dt);
       lite = average > SLOW;
     }
-    const ratio = lite ? 0.8 : phone ? 1 : Math.min(1.25, devicePixelRatio || 1);
+    const ratio = lite ? 0.8 : Math.min(1.25, devicePixelRatio || 1);
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
@@ -363,7 +361,7 @@ function start(story) {
       gl.uniform3fv(at.uX, X);
       gl.uniform3fv(at.uY, Y);
       gl.uniform3fv(at.uN, normal.map((v) => (v / size) * reach));
-      gl.uniform2f(at.uBlur, lite || phone ? 0 : bx, lite || phone ? 0 : by);
+      gl.uniform2f(at.uBlur, lite ? 0 : bx, lite ? 0 : by);
       gl.uniform1f(at.uBend, k.bend);
       gl.uniform2f(at.uCell, k.i % CELLS, Math.floor(k.i / CELLS));
       gl.uniform1f(at.uAlpha, k.alpha);
