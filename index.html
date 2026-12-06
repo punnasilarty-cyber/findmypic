@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=aa5577ad">
+  <link rel="stylesheet" href="style.css?v=bbd97d01">
 </head>
 <body>
   <div id="boot">
@@ -477,6 +477,30 @@
                 <p id="sync-status" role="status" aria-live="polite"></p>
                 <p class="fb-help"><a class="button small" href="fb-token-easy.html" target="_blank" rel="noopener">ขอโทเคนยังไง (จับมือทำทีละข้อ)</a></p>
               </form>
+              <div class="card" id="drive">
+                <div class="card-head">
+                  <h2>ดึงรูปจาก Google Drive</h2>
+                  <span class="pill" id="drive-pill" role="status">ยังไม่เชื่อมต่อ</span>
+                </div>
+                <p class="note">วางลิงก์โฟลเดอร์ ระบบดึงรูปทั้งโฟลเดอร์รวมโฟลเดอร์ย่อย และใช้ชื่อโฟลเดอร์เป็นชื่อกิจกรรม อ่านอย่างเดียว ไม่แก้ไฟล์ใน Drive รูปที่เคยดึงแล้วจะข้าม</p>
+                <div class="row">
+                  <button type="button" class="button" id="drive-connect">เชื่อม Google Drive</button>
+                </div>
+                <label for="drive-folder">ลิงก์โฟลเดอร์ใน Drive</label>
+                <input type="text" id="drive-folder" autocomplete="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
+                <p class="note">การเชื่อมอยู่ได้ราว 1 ชั่วโมง ไม่ถูกเก็บในฐานข้อมูล · ดึงรูปเมื่อโรงเรียนแจ้งนักเรียนและผู้ปกครองตาม<a href="privacy.html">นโยบายความเป็นส่วนตัว</a>แล้ว</p>
+                <div class="row">
+                  <button type="button" class="button primary" id="drive-go" disabled>ดึงรูปจากโฟลเดอร์นี้</button>
+                  <button type="button" class="button" id="drive-stop" hidden>หยุด</button>
+                </div>
+                <dl class="fb-count" id="drive-count" hidden>
+                  <div><dt>เจอในโฟลเดอร์</dt><dd id="drive-seen">0</dd></div>
+                  <div><dt>เพิ่มใหม่</dt><dd id="drive-added">0</dd></div>
+                  <div><dt>มีอยู่แล้ว</dt><dd id="drive-skipped">0</dd></div>
+                  <div><dt>ไม่สำเร็จ</dt><dd id="drive-failed">0</dd></div>
+                </dl>
+                <p id="drive-status" role="status" aria-live="polite"></p>
+              </div>
               <div class="card">
                 <h2>อัปโหลดรูปกิจกรรม</h2>
                 <p class="note">เลือกได้หลายรูป ระบบอ่านใบหน้าในเครื่องนี้แล้วเก็บรูปย่อขึ้นคลาวด์ ระหว่างทำอย่าปิดหน้านี้</p>
@@ -499,6 +523,7 @@
                 <option value="shown">รูปที่ค้นได้ทั้งหมด</option>
                 <option value="noface">ไม่พบใบหน้า</option>
                 <option value="fb">จากเพจ Facebook</option>
+                <option value="drive">จาก Google Drive</option>
                 <option value="file">อัปโหลดเอง</option>
                 <option value="hidden">ที่ซ่อนไว้</option>
               </select>
@@ -626,6 +651,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=95470428"></script>
-  <script type="module" src="app.js?v=de0a6900"></script>
+  <script type="module" src="app.js?v=348a492c"></script>
 </body>
 </html>

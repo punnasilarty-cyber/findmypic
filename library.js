@@ -8,6 +8,7 @@ export function filterPhotos(list, { q = '', view = 'shown', sort = 'new' } = {}
     hidden: (p) => p.hidden,
     noface: (p) => !p.hidden && !p.faces,
     fb: (p) => !p.hidden && p.id.startsWith('fb:'),
+    drive: (p) => !p.hidden && p.id.startsWith('drive:'),
     file: (p) => !p.hidden && p.id.startsWith('file:'),
   }[view];
   const order = {
@@ -92,6 +93,19 @@ export function months(rows) {
   const count = new Map();
   for (const r of rows) count.set(monthOf(r), (count.get(monthOf(r)) ?? 0) + 1);
   return [...count].map(([key, n]) => ({ key, n })).sort((a, b) => (!a.key) - (!b.key) || b.key.localeCompare(a.key));
+}
+
+// The same picture posted twice has the same face numbers and box, so a search returns it as several rows with
+// one distance and one box (checked on the library: every group of identical faces has identical boxes).
+// Keep one, preferring the row that knows its post. shortcut: a re-sized copy has slightly different numbers and stays.
+export function dedupe(rows) {
+  const kept = new Map();
+  for (const r of rows) {
+    const key = r.box ? `${r.distance.toFixed(4)}|${r.box.join()}` : r.photo_id;
+    const old = kept.get(key);
+    if (!old || (!old.post_link && r.post_link)) kept.set(key, r);
+  }
+  return [...kept.values()];
 }
 
 export const filterResults = (rows, { group = '', month = '' } = {}) =>

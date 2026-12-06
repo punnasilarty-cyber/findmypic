@@ -1,20 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, space, shareBatch } from './library.js';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, space, shareBatch, dedupe } from './library.js';
 
 const photos = [
   { id: 'fb:1', name: 'กีฬาสี', hidden: false, indexed_at: '2026-01-01', faces: 5 },
   { id: 'file:a', name: 'ไหว้ครู', hidden: false, indexed_at: '2026-03-01', faces: 0 },
   { id: 'fb:2', name: 'กีฬาสี 2', hidden: true, indexed_at: '2026-02-01', faces: 1 },
+  { id: 'drive:z', name: 'ไหว้ครู 2', hidden: false, indexed_at: '2026-04-01', faces: 2 },
 ];
 const ids = (o) => filterPhotos(photos, o).map((p) => p.id);
 
 test('filter and sort the library', () => {
-  assert.deepEqual(ids(), ['file:a', 'fb:1']);
+  assert.deepEqual(ids(), ['drive:z', 'file:a', 'fb:1']);
+  assert.deepEqual(ids({ view: 'drive' }), ['drive:z']);
   assert.deepEqual(ids({ view: 'hidden' }), ['fb:2']);
   assert.deepEqual(ids({ view: 'noface' }), ['file:a']);
   assert.deepEqual(ids({ view: 'fb', q: ' กีฬา ' }), ['fb:1']);
-  assert.deepEqual(ids({ sort: 'faces' }), ['fb:1', 'file:a']);
+  assert.deepEqual(ids({ sort: 'faces' }), ['fb:1', 'drive:z', 'file:a']);
 });
 
 test('searches per day', () => {
@@ -143,4 +145,18 @@ test('catch-all albums show as their posts, real albums keep their name', () => 
   assert.match(post('รูปภาพ', null).label, /^โพสต์ 3 /);
   assert.equal(post('วันลอยกระทง', 'x').label, 'วันลอยกระทง');
   assert.equal(origin({ id: 'fb:1', album: 'รูปภาพ' }).kind, 'album');
+});
+
+test('a picture posted twice shows once, with the copy that knows its post', () => {
+  const box = [0.1, 0.2, 0.3, 0.3];
+  const rows = [
+    { photo_id: 'a', distance: 0.91234567, box },
+    { photo_id: 'b', distance: 0.91234567, box, post_link: 'https://www.facebook.com/p/1' },
+    { photo_id: 'c', distance: 0.91234567, box: [0.5, 0.2, 0.3, 0.3] }, // same distance, another place: another photo
+    { photo_id: 'd', distance: 1.0, box },
+    { photo_id: 'e', distance: 1.0, box: null },
+    { photo_id: 'f', distance: 1.0, box: null }, // no box, nothing to compare: both stay
+  ];
+  assert.deepEqual(dedupe(rows).map((r) => r.photo_id), ['b', 'c', 'd', 'e', 'f']);
+  assert.deepEqual(dedupe([]), []);
 });

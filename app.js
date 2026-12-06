@@ -2,10 +2,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
 import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink } from './fb.js?v=8825106e';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip, readPages, shareBatch } from './library.js?v=94c7074f';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip, readPages, shareBatch } from './library.js?v=648907bf';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 import { boxInFrame, zoomAt } from './hud.js?v=2f8b21fe';
+import { SCOPE, folderId, drivePhotos, driveBlob, explainDrive } from './drive.js?v=042815d7';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -709,6 +710,8 @@ $('viewer-download').onclick = async () => {
 
 // --- admin: sign in ---
 let ready = false;
+// Google Drive: the admin's read-only access, kept for this tab only (sessionStorage), about an hour
+const DRIVE_KEY = 'findmypic-drive';
 let isStaff = false;
 let me = '';
 let library = [];
@@ -746,6 +749,8 @@ $('recheck').onclick = async () => {
 };
 $('logout').onclick = () => {
   forgetToken();
+  sessionStorage.removeItem(DRIVE_KEY);
+  sessionStorage.removeItem(`${DRIVE_KEY}-want`);
   fbState('idle');
   return sb.auth.signOut();
 };
@@ -784,6 +789,7 @@ sb.auth.onAuthStateChange((event, session) => {
   }
   // run outside the auth callback: supabase-js warns against awaiting its calls inside it
   setTimeout(() => {
+    keepDriveAccess(session);
     refreshAdmin(session).catch((error) => ($('role').textContent = error.message));
     refreshSearcher(session).catch(console.error);
     loadUsers().catch(console.error);
@@ -792,7 +798,8 @@ sb.auth.onAuthStateChange((event, session) => {
 
 // --- admin: library ---
 async function removePhoto(photo) {
-  if (photo.id.startsWith('fb:')) {
+  // a Page or Drive photo stays as a hidden row, or the next import would bring it back
+  if (/^(fb|drive):/.test(photo.id)) {
     // keep the row hidden so the next sync does not bring it back, but erase its faces (PDPA s.37(3))
     must(await sb.from('photos').update({ hidden: true }).eq('id', photo.id));
     must(await sb.from('faces').delete().eq('photo_id', photo.id));
@@ -1171,6 +1178,8 @@ const addPhoto = async (meta, image) => savePhoto(meta, await readPhoto(image));
 
 function busy(on) {
   $('files').disabled = on || !ready || !isStaff;
+  $('drive-connect').disabled = $('drive-folder').disabled = on;
+  $('drive-go').disabled = on || !ready || !isStaff || !driveAccess();
   $('check-button').disabled = $('token').disabled = $('fb-source').disabled = $('sync-fresh').disabled = on;
   $('sync-button').disabled = on || !ready || !isStaff || !fbToken;
 }
@@ -1443,6 +1452,119 @@ $('sync-button').onclick = async () => {
   await loadAdmin();
 };
 
+// --- admin: photos from a Google Drive folder ---
+// Google sign-in again, asking for read-only Drive access too; it comes back with a token for this hour only
+function driveAccess() {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(DRIVE_KEY));
+    if (kept?.token && kept.until > Date.now() + 60000) return kept.token;
+  } catch { /* unreadable: treated as not connected */ }
+  sessionStorage.removeItem(DRIVE_KEY);
+  return null;
+}
+function driveRefresh() {
+  const kept = driveAccess() && JSON.parse(sessionStorage.getItem(DRIVE_KEY));
+  $('drive-pill').textContent = kept ? `เชื่อมต่อแล้ว · อีก ${Math.max(1, Math.round((kept.until - Date.now()) / 60000))} นาที` : 'ยังไม่เชื่อมต่อ';
+  $('drive-go').disabled = !kept || !ready || !isStaff;
+}
+function keepDriveAccess(session) {
+  if (sessionStorage.getItem(`${DRIVE_KEY}-want`) && session?.provider_token) {
+    sessionStorage.setItem(DRIVE_KEY, JSON.stringify({ token: session.provider_token, until: Date.now() + 55 * 60000 }));
+    sessionStorage.removeItem(`${DRIVE_KEY}-want`);
+  }
+  driveRefresh();
+}
+const driveSay = (text) => ($('drive-status').textContent = text);
+$('drive-connect').onclick = async () => {
+  sessionStorage.setItem(`${DRIVE_KEY}-want`, '1');
+  localStorage.setItem('findmypic-after-login', 'admin');
+  // the same account, or the site would sign in as someone else
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin + location.pathname, scopes: SCOPE, queryParams: me ? { login_hint: me } : {} },
+  });
+  if (error) driveSay(`เชื่อม Google Drive ไม่สำเร็จ: ${error.message}`);
+};
+let stopDrive = false;
+$('drive-stop').onclick = () => {
+  stopDrive = true;
+  $('drive-stop').disabled = true;
+};
+$('drive-go').onclick = async () => {
+  const root = folderId($('drive-folder').value);
+  if (!root) return driveSay('วางลิงก์โฟลเดอร์ Google Drive ก่อน (ลิงก์ที่มีคำว่า /folders/)');
+  if (!libraryOk) return driveSay('รายการรูปในคลังยังโหลดไม่สำเร็จ กด "ลองใหม่" ด้านบนก่อนดึง');
+  const token = driveAccess();
+  if (!token) return driveSay('การเชื่อม Drive หมดอายุ กด "เชื่อม Google Drive" ใหม่');
+  busy(true);
+  stopDrive = false;
+  Object.assign($('drive-stop'), { hidden: false, disabled: false });
+  $('drive-count').hidden = false;
+  const known = new Set(library.map((p) => p.id));
+  const n = { seen: 0, added: 0, skipped: 0, failed: 0 };
+  const show = () => Object.entries(n).forEach(([key, v]) => ($(`drive-${key}`).textContent = v));
+  show();
+  driveSay('กำลังเตรียมตัวอ่านใบหน้า…');
+  const reader = (await useGpu()) ? 'การ์ดจอช่วย' : 'CPU';
+  const saving = new Set();
+  let unreadable = 0;
+  let begun = 0;
+  let read = 0;
+  let stopped = '';
+  let message;
+  const since = performance.now();
+  const download = async (item) => (known.has(item.id) ? null : driveBlob(token, item.fileId));
+  try {
+    // shortcut: 3 downloads and 2 saves at a time, as the Facebook import does
+    for await (const { item, value, error: lost } of ahead(drivePhotos(token, root, fetch, () => unreadable++), 3, download)) {
+      if (stopDrive) break;
+      n.seen++;
+      if (known.has(item.id)) {
+        n.skipped++;
+        show();
+        continue;
+      }
+      // a refused token would fail every photo after it: stop and say so
+      if (lost?.status === 401 || lost?.status === 403) throw lost;
+      if (begun++ % SPACE_EVERY === 0 && (stopped = await noRoom())) break;
+      const pace = read ? ` · รูปละ ${((performance.now() - since) / 1000 / read).toFixed(1)} วินาที` : '';
+      driveSay(`กำลังอ่านรูป ${item.name} (${item.album})… · ${reader}${pace}`);
+      try {
+        if (lost) throw lost;
+        const photo = await readPhoto(value);
+        read++;
+        const job = savePhoto(item, photo)
+          .then(() => {
+            n.added++;
+            known.add(item.id);
+          }, (error) => {
+            console.error(item.id, error.message);
+            n.failed++;
+          })
+          .finally(() => {
+            saving.delete(job);
+            show();
+          });
+        saving.add(job);
+        if (saving.size >= 2) await Promise.race(saving);
+      } catch (error) {
+        console.error(item.id, error.message);
+        n.failed++;
+      }
+      show();
+    }
+    await Promise.all(saving);
+    message = `${stopped ? `หยุดเพราะ${stopped}` : stopDrive ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${unreadable ? ` · ข้ามไฟล์ที่เปิดไม่ได้ ${unreadable} ไฟล์ (เช่น HEIC)` : ''}`;
+  } catch (error) {
+    await Promise.all(saving);
+    message = `ดึงรูปไม่จบ: ${explainDrive(error)} (เพิ่มไปแล้ว ${n.added} รูป)`;
+  }
+  driveSay(message);
+  $('drive-stop').hidden = true;
+  busy(false);
+  await loadAdmin();
+};
+
 $('files').onchange = async (e) => {
   const files = [...e.target.files];
   const known = new Set(library.map((p) => p.id));
@@ -1645,7 +1767,7 @@ async function search(descriptor, done, level = 'normal') {
   // without the sources the photos still show
   const { data: from } = data.length ? await sb.rpc('photo_sources', { ids: data.map((r) => r.photo_id) }) : { data: [] };
   const byId = new Map((from ?? []).map((s) => [s.photo_id, s]));
-  renderResults(data.filter((r) => !rejected.has(r.photo_id)).map((r) => ({ ...r, ...byId.get(r.photo_id) })));
+  renderResults(dedupe(data.filter((r) => !rejected.has(r.photo_id)).map((r) => ({ ...r, ...byId.get(r.photo_id) }))));
   // a wider search is asked for to see more, so its extra photos start open
   $('maybe-box').open = level === 'loose';
   $('results').scrollIntoView();
