@@ -1,14 +1,12 @@
 // Home page "card story": one set of picture cards that flies as a tunnel, folds into a drum,
 // then opens into a tilted wall and stays there. Plain WebGL, no library.
-// The cards show library photos chosen by eye: activities without close-up faces, no documents with names.
-// A card stays plain dark until its photo arrives.
+// The cards show library photos chosen by eye: activities, no documents with names. They come as one sheet,
+// story-sheet.jpg, made by tools/story_sheet.py with every detected face blurred, so the cards can be sharp.
 // To go back to the old hero, remove the <script src="story.js"> tag in index.html.
 
-import { SUPABASE_URL } from './config.js';
-
-// shortcut: a fixed list (visitors may not list the library). Edit it here to change the pictures;
-// a photo deleted from the library simply leaves its card dark.
-const PHOTOS = [
+// shortcut: a fixed list (visitors may not list the library). To change the pictures, edit it, then rebuild
+// story-sheet.jpg (see tools/story_sheet.py) and change SHEET's ?v= so phones fetch the new one.
+export const PHOTOS = [
   'e39641ae-a8e3-484d-935a-0cfece95fb95', '5cdc5a42-cd05-42c8-969c-d17d92a6e9da', '48501e27-1b26-495f-b22e-47236f2c32a8',
   '70e7d9e5-efd0-4798-92c0-4e6f97e7945f', '43c779a9-f1b7-49f6-a74b-6d2b8d847624', 'e3b1af8f-2e22-485d-a966-7146bddf23dc',
   '2cb29a61-0016-409c-98cf-13283e8b759f', '2b5a5473-63b4-49d5-9b43-393b7a18b423', '55864bb0-3799-4715-95f8-e894ee4bcacb',
@@ -127,22 +125,7 @@ export const SLOW = 24;
 
 // one picture per card, so none repeats: 48 on a wide screen, 35 on a narrow one
 const CELLS = 8; // the sheet holds 8 by 8 pictures of 256 px
-
-// draw a photo cropped from the middle to the card's 3:4 into one 256 px cell canvas
-function crop(cell, photo) {
-  const wide = Math.min(photo.naturalWidth, photo.naturalHeight * 0.75);
-  const tall = wide / 0.75;
-  cell.getContext('2d').drawImage(photo, (photo.naturalWidth - wide) / 2, (photo.naturalHeight - tall) / 2, wide, tall, 0, 0, 256, 256);
-}
-
-// the sheet before any photo is in it: every cell plain dark
-function blank() {
-  const sheet = Object.assign(document.createElement('canvas'), { width: 2048, height: 2048 });
-  const g = sheet.getContext('2d');
-  g.fillStyle = '#1c1c20';
-  g.fillRect(0, 0, 2048, 2048);
-  return sheet;
-}
+const SHEET = 'story-sheet.jpg?v=1';
 
 const VERTEX = `
 attribute vec2 q;
@@ -232,54 +215,43 @@ function start(story) {
     .map((name) => [name, gl.getUniformLocation(program, name)]));
 
   const texture = gl.createTexture();
-  const upload = (sheet) => {
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  };
-  upload(blank());
-  const cell = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
-  const image = async (src) => {
-    const img = Object.assign(new Image(), { crossOrigin: 'anonymous', src });
-    await img.decode();
-    return img;
-  };
-  // photos are fetched for as many cards as are on screen: more only if the screen turns wide
-  let asked = 0;
-  // the show starts only when the first set of pictures is in the card sheet, so no picture is fetched,
-  // decoded or uploaded while the cards are flying (that was the stutter at the drum)
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([28, 28, 32, 255]));
+  // the show starts only when the sheet is in the GPU, so nothing is fetched, decoded or uploaded while the cards fly
   let loaded = false;
-  let arrived = 0;
   const finish = () => {
     if (loaded) return;
     loaded = true;
     report(100);
   };
-  setTimeout(finish, 9000); // a slow connection must not hold the page: the rest of the cards fill in dark, then light up
-  const fill = async (n) => {
-    if (n <= asked) return;
-    let from = asked;
-    asked = n;
-    // in dozens, so the first pictures show without waiting for the last. Each photo uploads only its own
-    // 256 px cell (not the whole 16 MB sheet), and the mipmaps are rebuilt once per dozen: no frame is held up
-    for (; from < n; from += 12) {
-      await Promise.allSettled(PHOTOS.slice(from, Math.min(from + 12, n)).map(async (id, k) => {
-        const i = from + k;
-        crop(cell, await image(`${SUPABASE_URL}/storage/v1/object/public/thumbs/${id}.jpg`));
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, (i % CELLS) * 256, Math.floor(i / CELLS) * 256, gl.RGBA, gl.UNSIGNED_BYTE, cell);
-      }).map((one) => one.finally(() => !loaded && report(10 + Math.round((85 * ++arrived) / n)))));
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.generateMipmap(gl.TEXTURE_2D);
+  setTimeout(finish, 9000); // a slow connection must not hold the page: the cards fly dark, then light up
+  (async () => {
+    // one file, read piece by piece so the loading screen shows how much has really arrived
+    const res = await fetch(SHEET);
+    const total = Number(res.headers.get('content-length')) || 900000;
+    const reader = res.body.getReader();
+    const parts = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      if (!loaded) report(10 + Math.min(80, Math.round((80 * got) / total)));
     }
-    finish();
-  };
+    const picture = await createImageBitmap(new Blob(parts, { type: 'image/jpeg' }));
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    // sharper cards when they lean away (the wall), at almost no cost
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  })().catch((error) => console.warn('story sheet:', error.message)).finally(finish);
 
   const old = document.querySelector('.show');
   story.hidden = false;
   old.hidden = true;
-  fill(canvas.clientWidth < canvas.clientHeight ? 35 : 48);
   canvas.addEventListener('webglcontextlost', () => { story.hidden = true; old.hidden = false; });
 
   const header = document.querySelector('.top');
@@ -345,7 +317,7 @@ function start(story) {
         sum = count = 0;
       }
     }
-    const ratio = Math.min(1.25, devicePixelRatio || 1) * scale;
+    const ratio = Math.min(2, devicePixelRatio || 1) * scale; // sharp on phones; shrinks if the phone cannot keep up
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
@@ -355,7 +327,6 @@ function start(story) {
     gl.uniform1f(at.uAspect, aspect);
 
     const n = aspect < 1 ? 35 : 48;
-    fill(n);
     const burst = 1 - (1 - clamp(time / 1.8)) ** 3; // at first the cards fly out of the middle
     const cards = Array.from({ length: n }, (_, i) => ({ i, ...pose(i, n, p, time, aspect) }));
     // far ones first, so near ones cover them
