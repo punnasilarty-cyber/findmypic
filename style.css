@@ -320,6 +320,8 @@ progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-c
 .fx .found figure:nth-child(2) { animation-delay: 0.08s; }
 .fx .found figure:nth-child(3) { animation-delay: 0.16s; }
 .fx .found figure:nth-child(n + 4) { animation-delay: 0.24s; }
+/* only the first screenful pops in: dozens of cards animating at once stall a phone */
+.fx .found figure:nth-child(n + 13) { animation: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
 .fx .pitch > * { animation: rise 0.7s var(--ease) both; }
 .fx .pitch > :nth-child(2) { animation-delay: 0.1s; }
@@ -1058,7 +1060,7 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 .story:not([hidden]) ~ .stats dt { color: #fff; font-size: clamp(17px, 1.6vw, 22px); font-weight: 500; text-align: center; }
 .story:not([hidden]) ~ .stats dt::before { content: ''; display: block; width: 40px; height: 3px; margin: 0 auto 10px; border-radius: 2px; background: #f7c600; }
 .story:not([hidden]) ~ .stats dd { margin: 0; font-size: clamp(48px, 8.4vw, 120px); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: none;
-  color: transparent; background: linear-gradient(180deg, #fffbe0 18%, #ffd723 55%, #e09b00 88%); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 18px rgba(247, 198, 0, 0.45)); }
+  color: transparent; background: linear-gradient(180deg, #fffbe0 18%, #ffd723 55%, #e09b00 88%); -webkit-background-clip: text; background-clip: text; }
 .story:not([hidden]) ~ .stats #stat-updated { font-size: clamp(36px, 5.6vw, 80px); line-height: 1.8; }
 @media (max-width: 760px) {
   .story:not([hidden]) ~ .stats { grid-template-columns: 1fr; gap: 20px; padding: 32px 16px 40px; }

@@ -59,9 +59,14 @@ function route() {
     document.querySelector(`[data-route="${page}"]`)?.setAttribute('aria-current', 'page');
     scrollTo({ top: 0, behavior: 'instant' });
   };
-  if (motionOn() && document.startViewTransition) document.startViewTransition(show);
+  // a view transition snapshots the whole page, canvas included: heavy on a phone, so a touch screen just switches
+  if (motionOn() && document.startViewTransition && !matchMedia('(pointer: coarse)').matches) document.startViewTransition(show);
   else show();
   if (page === '' || page === 'search') loadStats();
+  if ((page === 'search' || page === 'admin') && !readerStarted) {
+    readerStarted = true;
+    startReader();
+  }
   // one sign-in card, shown on whichever page needs it
   const slot = document.querySelector(`[data-login-slot="${page}"]`);
   if (slot) {
@@ -120,7 +125,13 @@ loadVisits().catch(console.error);
 // progress for the loading screen (boot.js)
 const boot = (percent, text) => dispatchEvent(new CustomEvent('findmypic-boot', { detail: { percent, text } }));
 
-const loadModels = () => loadFaceReader(boot);
+// about 27 MB and a heavy start on the main thread: only the pages that read faces ask for it (see route), so the
+// home animation and the loading screen never wait for it or stutter under it
+let readerStarted = false;
+const loadModels = () => loadFaceReader((percent, text) => {
+  boot(percent, text);
+  if (text && !ready) status(text);
+});
 
 async function shrink(source, width, height, max = 1600) {
   const scale = Math.min(1, max / Math.max(width, height));
@@ -143,7 +154,7 @@ function placeRing(ring, box, pad = 0.08) {
 function figure(photo, hit) {
   const src = thumbUrl(photo.thumb_path);
   const link = el('a', { href: facebookLink(photo.fb_link) ?? src, target: '_blank', rel: 'noopener' },
-    el('img', { src, alt: photo.name, loading: 'lazy' }));
+    el('img', { src, alt: photo.name, loading: 'lazy', decoding: 'async' }));
   if (hit?.box) {
     // the card crops the photo to 4:3, so the ring waits for the photo's real shape
     const img = link.firstChild;
@@ -1021,7 +1032,7 @@ function libraryCard(photo) {
   const links = el('p', { className: 'links' });
   if (facebookLink(photo.post_link)) links.append(outside(photo.post_link, 'โพสต์ ↗'));
   if (facebookLink(photo.fb_link)) links.append(outside(photo.fb_link, 'รูป ↗'));
-  const open = el('a', { href: facebookLink(photo.fb_link) ?? src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: photo.name, loading: 'lazy' }));
+  const open = el('a', { href: facebookLink(photo.fb_link) ?? src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: photo.name, loading: 'lazy', decoding: 'async' }));
   const fig = el('figure', {},
     open,
     // a page photo is named by its date, which the section heading already says
@@ -1942,14 +1953,13 @@ $('drop').ondrop = (e) => {
 };
 
 $('reload-models').onclick = $('reload-reader').onclick = () => location.reload();
-route();
-
 const reader = (text) => {
   status(text);
   $('reader-note').textContent = text;
 };
-// about 27 MB (models and runtime): a slow or dropped connection gets two more tries before giving up
-for (let attempt = 1; !ready; attempt++) {
+// a slow or dropped connection gets two more tries before giving up
+async function startReader() {
+ for (let attempt = 1; !ready; attempt++) {
   try {
     await loadModels();
     ready = true;
@@ -1971,3 +1981,8 @@ for (let attempt = 1; !ready; attempt++) {
     await new Promise((ok) => setTimeout(ok, 2000 * attempt));
   }
 }
+}
+
+// the page is usable now: the loading screen does not wait for the face reader
+route();
+boot(100);
