@@ -185,9 +185,9 @@ void main() {
   for (int i = 0; i < 6; i++) {
     float s = float(i) / 5.0 - 0.5;
     vec2 r = vUv + uBlur * (s + 0.22), g = vUv + uBlur * s, b = vUv + uBlur * (s - 0.22);
-    vec3 m = vec3(inside(r), inside(g), inside(b));
+    float m = inside(g); // one test for all three colours: the coloured fringe stays, the cost drops by a third
     colour += vec3(picture(r).r, picture(g).g, picture(b).b) * m;
-    cover += (m.r + m.g + m.b) / 3.0;
+    cover += m;
   }
   gl_FragColor = vec4(colour * uLight, cover) / 6.0 * uAlpha;
 }`;
@@ -294,7 +294,9 @@ function start(story) {
   let born = 0;
   let nextWord = 0;
   const shown = {};
-  let average = 16;
+  let sum = 0;
+  let count = 0;
+  let scale = 1;
   let lite = false;
   const project = ([x, y, z]) => { const w = Math.max(0.5, DISTANCE - z); return [(x * FOCAL) / w, (y * FOCAL) / w]; };
   const add = (a, b, k) => a.map((v, i) => v + b[i] * k);
@@ -306,8 +308,9 @@ function start(story) {
       frame = requestAnimationFrame(draw);
       return;
     }
-    // on 120-180 Hz screens draw every other refresh: an even pace looks smoother than a missed one
-    if (now - last < 10) {
+    // at most ~60 frames a second (every other refresh on 120 Hz, every second on 90 Hz): an even pace looks
+    // smoother than a fast one that misses now and then
+    if (now - last < 14) {
       frame = requestAnimationFrame(draw);
       return;
     }
@@ -330,13 +333,19 @@ function start(story) {
       word.animate([{ transform: 'translateY(0.6em)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(0.2,0.8,0.2,1)' });
     }
 
-    // a device that cannot keep up gets a smaller canvas and no motion smear for the rest of the visit
-    // (not judged in the first seconds, which are busy with loading)
-    if (!lite && time > 3) {
-      average = pace(average, dt);
-      lite = average > SLOW;
+    // The canvas shrinks step by step while frames take too long (never grows back: resizing is itself a hitch),
+    // and only at the very bottom does the motion smear go too. The smear hides the lost sharpness.
+    if (time > 1) {
+      sum += dt;
+      if (++count === 20) {
+        if (sum / count > 21) {
+          if (scale > 0.5) scale = Math.max(0.5, scale * 0.82);
+          else lite = true;
+        }
+        sum = count = 0;
+      }
     }
-    const ratio = lite ? 0.8 : Math.min(1.25, devicePixelRatio || 1);
+    const ratio = Math.min(1.25, devicePixelRatio || 1) * scale;
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });

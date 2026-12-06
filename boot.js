@@ -17,11 +17,24 @@ function enter() {
   setTimeout(() => screen.remove(), 400);
 }
 
+// The bar only moves forward and glides to what has really loaded, so it never jumps back or freezes in steps;
+// the screen opens once the bar has actually reached the end.
+let target = 0;
+let shown = 0;
+let label = '';
+function glide() {
+  if (closed) return;
+  shown = Math.min(target, shown + Math.max(0.4, (target - shown) * 0.12));
+  bar.value = shown;
+  note.textContent = shown < 100 && label ? `${label} ${Math.floor(shown)}%` : label;
+  if (shown >= 100) return enter();
+  requestAnimationFrame(glide);
+}
 addEventListener('findmypic-boot', ({ detail: { percent, text } }) => {
+  if (!heard) requestAnimationFrame(glide);
   heard = true;
-  bar.value = percent;
-  if (text) note.textContent = text;
-  if (percent >= 100) enter();
+  target = Math.max(target, Math.min(100, percent));
+  if (text) label = text;
 });
 skip.onclick = enter;
 reload.onclick = () => location.reload();
