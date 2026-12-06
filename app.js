@@ -587,7 +587,8 @@ function showPhoto(i) {
   const r = viewing[at];
   resetZoom();
   // the admin library opens here too: no match, so nothing about "me"
-  $('viewer-ring').hidden = $('viewer-notme').hidden = $('viewer-remove').hidden = r.distance == null;
+  $('viewer-ring').hidden = $('viewer-yes').hidden = $('viewer-notme').hidden = $('viewer-remove').hidden = r.distance == null;
+  yesLabel(r);
   Object.assign($('viewer-remove'), { textContent: 'แจ้งลบรูปนี้', disabled: false });
   // an <img> keeps showing the old photo until the new one arrives: hide it so the new ring never sits on it
   const img = $('viewer-img');
@@ -607,6 +608,20 @@ function showPhoto(i) {
     el('p', { className: 'viewer-score', textContent: r.distance == null ? r.name : `ใกล้เคียง ${score(r.distance)}% · ${r.sure ? 'ใช่แน่' : 'อาจจะใช่'}` }),
     source(r));
 }
+// "this is me": the same tick as the corner of the card, so it feeds the zip and "search for more"
+function yesLabel(r) {
+  const on = chosen.has(r.photo_id);
+  Object.assign($('viewer-yes'), { textContent: on ? '✓ ใช่รูปเรา' : 'ใช่รูปเรา' });
+  $('viewer-yes').setAttribute('aria-pressed', on);
+}
+$('viewer-yes').onclick = () => {
+  const r = viewing[at];
+  chosen[chosen.has(r.photo_id) ? 'delete' : 'add'](r.photo_id);
+  zipLabel();
+  yesLabel(r);
+};
+// the corner ticks on the cards follow what was ticked in the viewer
+$('viewer').addEventListener('close', () => { if (!$('results').hidden) showResults(); });
 $('viewer-notme').onclick = async () => {
   const r = viewing[at];
   $('viewer-notme').disabled = true;
