@@ -268,12 +268,6 @@ function showResults(first = false) {
       zipLabel();
     };
     fig.append(el('label', { className: 'take', title: 'ติ๊กรูปที่เป็นคุณ เพื่อค้นเพิ่มหรือดาวน์โหลด' }, box));
-    // the "maybe" photos are the ones most often wrong: one tap takes them out without opening each
-    if (!r.sure) {
-      const no = el('button', { type: 'button', className: 'nope', textContent: '✕', title: 'ไม่ใช่รูปเรา', ariaLabel: 'ไม่ใช่รูปเรา' });
-      no.onclick = () => notMe(r);
-      fig.append(no);
-    }
     return fig;
   };
   // sections in the order shown; the viewer walks the same order
