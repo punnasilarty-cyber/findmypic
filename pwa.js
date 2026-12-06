@@ -34,3 +34,21 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone) {
     document.getElementById('install-go').hidden = true;
   }
 }
+
+// A new release reaches an open tab by itself: on load and whenever the tab is shown again, the page is compared with
+// the live one and reloaded if the stamped scripts differ. Not on the search and admin pages, where a reload would lose
+// the photos someone just picked; those get the update on the next visit.
+const stamps = (html) => [...html.matchAll(/src="([\w.-]+\.js\?v=\w+)"/g)].map((m) => m[1]).sort().join();
+const mine = stamps(document.documentElement.outerHTML);
+async function update() {
+  if (/^#\/?(search|admin)/.test(location.hash) || !mine) return;
+  try {
+    const live = await (await fetch(location.pathname, { cache: 'no-store' })).text();
+    if (stamps(live) && stamps(live) !== mine && sessionStorage.getItem('findmypic-updated') !== stamps(live)) {
+      sessionStorage.setItem('findmypic-updated', stamps(live)); // once per release: never a reload loop
+      location.reload();
+    }
+  } catch {}
+}
+setTimeout(update, 3000);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && update());
