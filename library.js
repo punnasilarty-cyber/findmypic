@@ -142,9 +142,10 @@ export function wrapped(rows) {
 // "not me" answers per 0.05 of distance, to see where strangers start to slip in
 export function feedbackBuckets(rows, from = 0.8, to = 1.3, step = 0.05) {
   const buckets = [];
-  for (let lo = from; lo < to - 1e-9; lo += step) buckets.push({ lo: +lo.toFixed(2), hi: +(lo + step).toFixed(2), n: 0 });
+  for (let lo = from; lo < to - 1e-9; lo += step) buckets.push({ lo: +lo.toFixed(2), hi: +(lo + step).toFixed(2), n: 0, yes: 0 });
   // closer than `from` counts in the first bucket, further than `to` in the last
-  for (const r of rows) (buckets.find((x) => r.distance < x.hi) ?? buckets.at(-1)).n++;
+  // n counts "not me", yes counts "this is me"; an old row without an answer is a "not me"
+  for (const r of rows) (buckets.find((x) => r.distance < x.hi) ?? buckets.at(-1))[r.answer === 'yes' ? 'yes' : 'n']++;
   return buckets;
 }
 
@@ -153,6 +154,7 @@ export function notMeSummary(rows, top = 5) {
   const per = new Map();
   const byStrictness = { strict: 0, normal: 0, loose: 0 };
   for (const r of rows) {
+    if (r.answer === 'yes') continue;
     per.set(r.photo_id, (per.get(r.photo_id) ?? 0) + 1);
     if (r.strictness in byStrictness) byStrictness[r.strictness]++;
   }

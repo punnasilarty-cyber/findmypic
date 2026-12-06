@@ -74,6 +74,8 @@ test('in-app browsers, memories summary and feedback buckets', async () => {
   const b = feedbackBuckets([{ distance: 0.5 }, { distance: 0.82 }, { distance: 1.07 }, { distance: 1.4 }]);
   assert.equal(b.length, 10);
   assert.deepEqual([b[0].n, b[5].n, b[9].n], [2, 1, 1]);
+  const y = feedbackBuckets([{ distance: 0.9, answer: 'yes' }, { distance: 0.9, answer: 'no' }, { distance: 0.9 }]);
+  assert.deepEqual([y[2].yes, y[2].n], [1, 2]);
 });
 
 test('not-me summary ranks photos and counts strictness', async () => {
@@ -83,6 +85,7 @@ test('not-me summary ranks photos and counts strictness', async () => {
   ], 2);
   assert.deepEqual(s.photos, [{ photo_id: 'b', n: 2 }, { photo_id: 'a', n: 1 }]);
   assert.deepEqual(s.byStrictness, { strict: 0, normal: 2, loose: 1 });
+  assert.deepEqual(notMeSummary([{ photo_id: 'a', answer: 'yes' }]).photos, []);
   assert.deepEqual(notMeSummary([]).photos, []);
 });
 

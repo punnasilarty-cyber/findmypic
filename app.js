@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
 import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink } from './fb.js?v=8825106e';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch } from './library.js?v=8c80f992';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch } from './library.js?v=3e20ad9c';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 import { boxInFrame, zoomAt } from './hud.js?v=2f8b21fe';
@@ -451,7 +451,7 @@ $('inapp-copy').onclick = async () => {
 async function notMe(r) {
   const { error } = await sb.rpc('not_me', { p: r.photo_id, d: r.distance, s: r.sure, strictness: searchedAt });
   if (error) {
-    status('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');
+    status(error.message.includes('too many') ? 'วันนี้ตอบครบ 100 รูปแล้ว พรุ่งนี้ตอบต่อได้' : 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');
     return false;
   }
   rejected.add(r.photo_id);
@@ -616,7 +616,10 @@ function yesLabel(r) {
 }
 $('viewer-yes').onclick = () => {
   const r = viewing[at];
-  chosen[chosen.has(r.photo_id) ? 'delete' : 'add'](r.photo_id);
+  const on = !chosen.has(r.photo_id);
+  chosen[on ? 'add' : 'delete'](r.photo_id);
+  // a missing function or a full daily limit must not break the tick; the answer is only for statistics
+  if (on) sb.rpc('answer_match', { p: r.photo_id, d: r.distance, s: r.sure, strictness: searchedAt, a: 'yes' }).then(({ error }) => error && console.warn('answer_match', error.message));
   zipLabel();
   yesLabel(r);
 };
@@ -950,26 +953,29 @@ async function loadOverview() {
   if (!libraryOk) $('kinds').replaceChildren();
 
   // where people said "not me": strangers slipping in close to 1.05 mean the bar for "sure" is too loose
-  const { data: answers } = await sb.from('match_feedback').select('photo_id, distance, sure, strictness').limit(5000);
-  const said = answers ?? [];
+  let { data: answers, error: noAnswer } = await sb.from('match_feedback').select('photo_id, distance, sure, strictness, answer').limit(5000);
+  if (noAnswer) ({ data: answers } = await sb.from('match_feedback').select('photo_id, distance, sure, strictness').limit(5000)); // before migration 0018
+  const all = answers ?? [];
+  const yesCount = all.filter((r) => r.answer === 'yes').length;
+  const said = all.filter((r) => r.answer !== 'yes');
   const wrongSure = said.filter((r) => r.sure).length;
   const wrongMaybe = said.length - wrongSure;
-  $('feedback-note').textContent = !said.length ? 'ยังไม่มีใครกด "ไม่ใช่รูปเรา"'
+  $('feedback-note').textContent = !said.length ? (yesCount ? `ยังไม่มีใครกด "ไม่ใช่รูปเรา" · ตอบว่า "ใช่" ${yesCount.toLocaleString('th-TH')} ครั้ง` : 'ยังไม่มีใครกด "ไม่ใช่รูปเรา"')
     : `กดไปแล้ว ${said.length.toLocaleString('th-TH')} ครั้ง · เป็นรูปที่ระบบบอกว่า "ใช่แน่" ${wrongSure.toLocaleString('th-TH')} ครั้ง · "อาจจะใช่" ${wrongMaybe.toLocaleString('th-TH')} ครั้ง${
-      wrongSure / said.length > 0.3 ? ' · มากเกินไป ควรลดเกณฑ์ "ใช่แน่" ลง' : ''}`;
-  const { photos: topNotMe, byStrictness } = notMeSummary(said);
-  $('feedback-by').hidden = !said.length;
+      wrongSure / said.length > 0.3 ? ' · มากเกินไป ควรลดเกณฑ์ "ใช่แน่" ลง' : ''}${yesCount ? ` · ตอบว่า "ใช่" ${yesCount.toLocaleString('th-TH')} ครั้ง` : ''}`;
+  const { photos: topNotMe, byStrictness } = notMeSummary(all);
+  $('feedback-by').hidden = !all.length;
   $('feedback-by').textContent = `ตามความเข้มการค้น: เข้ม ${byStrictness.strict} · ปกติ ${byStrictness.normal} · กว้าง ${byStrictness.loose}`;
   const nameOf = new Map(library.map((p) => [p.id, p.name]));
   $('feedback-top-title').hidden = !topNotMe.length;
   $('feedback-top').replaceChildren(...topNotMe.map((t) => el('li', {}, el('span', { textContent: nameOf.get(t.photo_id) ?? t.photo_id }), el('small', { textContent: `${t.n} คนตอบว่าไม่ใช่` }))));
-  const buckets = feedbackBuckets(said);
+  const buckets = feedbackBuckets(all);
   const peak = Math.max(1, ...buckets.map((b) => b.n));
-  $('feedback-bars').hidden = !said.length;
+  $('feedback-bars').hidden = $('feedback-key').hidden = !all.length;
   $('feedback-bars').replaceChildren(...buckets.map((b) => {
     const bar = el('span', { className: 'bar' });
     bar.style.width = `${(b.n / peak) * 100}%`;
-    return el('li', {}, el('span', { textContent: `ระยะ ${b.lo.toFixed(2)}` }), el('span', { className: 'track' }, bar), el('b', { textContent: b.n }));
+    return el('li', {}, el('span', { textContent: `ระยะ ${b.lo.toFixed(2)}` }), el('span', { className: 'track' }, bar), el('b', { textContent: `${b.n} / ${b.yes}`, title: 'ไม่ใช่ / ใช่' }));
   }));
 
   const days = searchesByDay(searches, new Date(), span);
