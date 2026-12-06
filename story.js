@@ -128,13 +128,11 @@ export const SLOW = 24;
 // one picture per card, so none repeats: 48 on a wide screen, 35 on a narrow one
 const CELLS = 8; // the sheet holds 8 by 8 pictures of 256 px
 
-// put a photo over cell i, cropped from the middle to the card's 3:4
-function place(sheet, i, photo) {
-  const g = sheet.getContext('2d');
+// draw a photo cropped from the middle to the card's 3:4 into one 256 px cell canvas
+function crop(cell, photo) {
   const wide = Math.min(photo.naturalWidth, photo.naturalHeight * 0.75);
   const tall = wide / 0.75;
-  g.drawImage(photo, (photo.naturalWidth - wide) / 2, (photo.naturalHeight - tall) / 2, wide, tall,
-    (i % CELLS) * 256, Math.floor(i / CELLS) * 256, 256, 256);
+  cell.getContext('2d').drawImage(photo, (photo.naturalWidth - wide) / 2, (photo.naturalHeight - tall) / 2, wide, tall, 0, 0, 256, 256);
 }
 
 // the sheet before any photo is in it: every cell plain dark
@@ -175,7 +173,7 @@ vec3 picture(vec2 uv) {
   return texture2D(uTex, (uCell + vec2(c.x, 1.0 - c.y)) / ${CELLS}.0).rgb;
 }
 void main() {
-  // a card that hardly moves needs one sample, not 9: far less work for a phone
+  // a card that hardly moves needs one sample, not 6: far less work for a phone
   if (dot(uBlur, uBlur) < 0.00002) {
     float still = inside(vUv);
     gl_FragColor = vec4(picture(vUv) * uLight, 1.0) * still * uAlpha;
@@ -184,14 +182,14 @@ void main() {
   vec3 colour = vec3(0.0);
   float cover = 0.0;
   // red, green and blue are smeared from slightly different places: coloured edges when moving
-  for (int i = 0; i < 9; i++) {
-    float s = float(i) / 8.0 - 0.5;
+  for (int i = 0; i < 6; i++) {
+    float s = float(i) / 5.0 - 0.5;
     vec2 r = vUv + uBlur * (s + 0.22), g = vUv + uBlur * s, b = vUv + uBlur * (s - 0.22);
     vec3 m = vec3(inside(r), inside(g), inside(b));
     colour += vec3(picture(r).r, picture(g).g, picture(b).b) * m;
     cover += (m.r + m.g + m.b) / 3.0;
   }
-  gl_FragColor = vec4(colour * uLight, cover) / 9.0 * uAlpha;
+  gl_FragColor = vec4(colour * uLight, cover) / 6.0 * uAlpha;
 }`;
 
 function start(story) {
@@ -233,8 +231,8 @@ function start(story) {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   };
-  const sheet = blank();
-  upload(sheet);
+  upload(blank());
+  const cell = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
   const image = async (src) => {
     const img = Object.assign(new Image(), { crossOrigin: 'anonymous', src });
     await img.decode();
@@ -246,13 +244,17 @@ function start(story) {
     if (n <= asked) return;
     let from = asked;
     asked = n;
-    // in dozens, so the first pictures show without waiting for the last
+    // in dozens, so the first pictures show without waiting for the last. Each photo uploads only its own
+    // 256 px cell (not the whole 16 MB sheet), and the mipmaps are rebuilt once per dozen: no frame is held up
     for (; from < n; from += 12) {
       await Promise.allSettled(PHOTOS.slice(from, Math.min(from + 12, n)).map(async (id, k) => {
         const i = from + k;
-        place(sheet, i, await image(`${SUPABASE_URL}/storage/v1/object/public/thumbs/${id}.jpg`));
+        crop(cell, await image(`${SUPABASE_URL}/storage/v1/object/public/thumbs/${id}.jpg`));
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, (i % CELLS) * 256, Math.floor(i / CELLS) * 256, gl.RGBA, gl.UNSIGNED_BYTE, cell);
       }));
-      upload(sheet);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.generateMipmap(gl.TEXTURE_2D);
     }
   };
 
@@ -272,8 +274,11 @@ function start(story) {
   let last = 0;
   let born = 0;
   let nextWord = 0;
+  const shown = {};
   let average = 16;
   let lite = false;
+  // a touch screen starts light: sharp cards, no motion smear (the heaviest part), 1 pixel per CSS pixel; smooth beats fancy
+  const phone = matchMedia('(pointer: coarse)').matches;
   const project = ([x, y, z]) => { const w = Math.max(0.5, DISTANCE - z); return [(x * FOCAL) / w, (y * FOCAL) / w]; };
   const add = (a, b, k) => a.map((v, i) => v + b[i] * k);
 
@@ -290,8 +295,11 @@ function start(story) {
     const dt = Math.min(50, now - last || 16);
     last = now;
     const p = progress(time);
-    story.style.setProperty('--intro', (1 - smooth((p - 0.1) / 0.14)).toFixed(3));
-    story.style.setProperty('--outro', smooth((p - 0.84) / 0.12).toFixed(3));
+    // a style write restyles the page: only when the value moved (both are constant for most of the show)
+    const intro = (1 - smooth((p - 0.1) / 0.14)).toFixed(2);
+    const outro = smooth((p - 0.84) / 0.12).toFixed(2);
+    if (intro !== shown.intro) story.style.setProperty('--intro', (shown.intro = intro));
+    if (outro !== shown.outro) story.style.setProperty('--outro', (shown.outro = outro));
     story.classList.toggle('ended', p > 0.9);
     story.classList.toggle('started', p < 0.17);
 
@@ -307,7 +315,7 @@ function start(story) {
       average = pace(average, dt);
       lite = average > SLOW;
     }
-    const ratio = lite ? 0.8 : Math.min(1.25, devicePixelRatio || 1);
+    const ratio = lite ? 0.8 : phone ? 1 : Math.min(1.25, devicePixelRatio || 1);
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
@@ -355,7 +363,7 @@ function start(story) {
       gl.uniform3fv(at.uX, X);
       gl.uniform3fv(at.uY, Y);
       gl.uniform3fv(at.uN, normal.map((v) => (v / size) * reach));
-      gl.uniform2f(at.uBlur, lite ? 0 : bx, lite ? 0 : by);
+      gl.uniform2f(at.uBlur, lite || phone ? 0 : bx, lite || phone ? 0 : by);
       gl.uniform1f(at.uBend, k.bend);
       gl.uniform2f(at.uCell, k.i % CELLS, Math.floor(k.i / CELLS));
       gl.uniform1f(at.uAlpha, k.alpha);

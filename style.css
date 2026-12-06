@@ -1159,4 +1159,5 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 a, button, summary, label, select, input, .button, .upload span { touch-action: manipulation; -webkit-tap-highlight-color: rgba(247, 198, 0, 0.35); }
 .button:active, .upload span:active { background: var(--soft); border-color: var(--black); transition: none; }
 .button.primary:active, .upload span:active { background: var(--yellow-deep); }
-
+/* the two text layers fade on the GPU, so the fade does not repaint their big shadows */
+.story-intro, .story-end { will-change: opacity; }
