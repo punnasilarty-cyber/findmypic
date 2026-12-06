@@ -132,7 +132,7 @@ async function shrink(source, width, height, max = 1600) {
 
 // --- rendering ---
 // ring around where you are in the photo, a little bigger than the face
-function placeRing(ring, box, pad = 0.25) {
+function placeRing(ring, box, pad = 0.08) {
   Object.assign(ring.style, {
     left: `${(box[0] - box[2] * pad) * 100}%`, top: `${(box[1] - box[3] * pad) * 100}%`,
     width: `${box[2] * (1 + 2 * pad) * 100}%`, height: `${box[3] * (1 + 2 * pad) * 100}%`,
