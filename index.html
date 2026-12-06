@@ -5,19 +5,31 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FindMyPic — หารูปกิจกรรมของฉัน</title>
-  <meta name="description" content="ค้นหารูปกิจกรรมของคุณจากเพจโรงเรียนด้วยใบหน้า">
+  <title>FindMyPic SKW — หารูปกิจกรรมของฉัน</title>
+  <meta name="description" content="ค้นหารูปกิจกรรมของโรงเรียนสังขะวิทยาคมด้วยใบหน้า อัปโหลดรูปหน้าครั้งเดียว ภาพใบหน้าไม่ถูกอัปโหลดออกจากเครื่อง">
+  <link rel="canonical" href="https://punnasilarty-cyber.github.io/findmypic/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="th_TH">
+  <meta property="og:site_name" content="FindMyPic SKW">
+  <meta property="og:title" content="FindMyPic SKW — หารูปกิจกรรมของฉัน">
+  <meta property="og:description" content="ค้นหารูปกิจกรรมของโรงเรียนสังขะวิทยาคมด้วยใบหน้า อัปโหลดรูปหน้าครั้งเดียว ภาพใบหน้าไม่ถูกอัปโหลดออกจากเครื่อง">
+  <meta property="og:url" content="https://punnasilarty-cyber.github.io/findmypic/">
+  <meta property="og:image" content="https://punnasilarty-cyber.github.io/findmypic/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="FindMyPic ค้นหารูปกิจกรรมของคุณด้วยใบหน้า โรงเรียนสังขะวิทยาคม">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0b0b0c">
   <link rel="icon" href="logo-cut.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=004b3889">
+  <link rel="stylesheet" href="style.css?v=335b7036">
 </head>
 <body>
   <div id="boot">
     <div class="boot-mark" aria-hidden="true"><img src="logo-cut.png" alt=""></div>
-    <b>FindMyPic</b>
+    <b>FindMyPic <i class="skw">SKW</i></b>
     <progress id="boot-bar" max="100" value="10" aria-label="กำลังโหลด"></progress>
     <p id="boot-text" role="status">กำลังเปิดเว็บ…</p>
     <button type="button" class="button" id="boot-skip" hidden>เข้าเว็บเลย ไม่ต้องรอ</button>
@@ -35,10 +47,16 @@
     <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.5 3.5 5.2"/></symbol>
   </svg>
 
+  <div id="install-bar" hidden>
+    <span id="install-text">ติดตั้งแอปไว้ที่หน้าจอ เปิดได้เร็วขึ้น</span>
+    <button type="button" class="button small" id="install-go">ติดตั้ง</button>
+    <button type="button" id="install-x" aria-label="ปิดข้อความนี้">×</button>
+  </div>
+
   <header class="top">
     <a class="brand" href="#/">
       <span class="mark" aria-hidden="true"><svg><use href="#i-face"/></svg></span>
-      <span><b>FindMyPic <i class="beta">BETA</i></b><small id="school"></small></span>
+      <span><b>FindMyPic <i class="skw">SKW</i></b><small id="school"></small></span>
     </a>
     <nav class="menu" aria-label="เมนูหลัก">
       <a href="#/" data-route=""><svg aria-hidden="true"><use href="#i-home"/></svg>หน้าหลัก</a>
@@ -635,7 +653,6 @@
       <section>
         <p><b>FindMyPic · โรงเรียนสังขะวิทยาคม</b></p>
         <p>จัดทำโดย <b>นายปุณณศิลป์ นามวัฒน์</b><br>Punnasin Namwat · ศิษย์เก่าโรงเรียนสังขะวิทยาคม</p>
-        <p class="draft">เว็บไซต์นี้ยังเป็นรุ่นเบต้า (Beta)</p>
       </section>
       <section>
         <p><b>ติดต่อโรงเรียน</b></p>

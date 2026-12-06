@@ -205,7 +205,7 @@ say('หรือพิมพ์ในเบราว์เซอร์ punnasil
 });
 
 say('รูปหน้าที่ใช้ค้นไม่ถูกอัปโหลด · สแกนจาก LINE ให้กด "เปิดในเบราว์เซอร์"', 500, 1350, 21, '#e9e7f2', 400);
-say('FindMyPic รุ่นเบต้า (Beta)', 500, 1384, 18, GOLD, 400);
+say('FindMyPic SKW', 500, 1384, 18, GOLD, 400);
 
 const save = document.getElementById('save');
 save.disabled = false;

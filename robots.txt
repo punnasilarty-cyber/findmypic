@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://punnasilarty-cyber.github.io/findmypic/sitemap.xml

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; media-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>วิดีโอแนะนำ FindMyPic SKW</title>
+  <meta name="description" content="ดูวิธีค้นหารูปกิจกรรมของโรงเรียนสังขะวิทยาคมด้วยใบหน้า ใน 50 วินาที">
+  <link rel="canonical" href="https://punnasilarty-cyber.github.io/findmypic/video.html">
+  <meta property="og:type" content="video.other">
+  <meta property="og:title" content="วิดีโอแนะนำ FindMyPic SKW">
+  <meta property="og:description" content="ในรูปกิจกรรมของโรงเรียน มีคุณอยู่ไหม? ดูวิธีค้นหารูปของตัวเองใน 50 วินาที">
+  <meta property="og:url" content="https://punnasilarty-cyber.github.io/findmypic/video.html">
+  <meta property="og:image" content="https://punnasilarty-cyber.github.io/findmypic/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="logo-cut.png">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #0b0b0c; color: #fff; font: 16px/1.5 'LINE Seed Sans TH', 'Leelawadee UI', Tahoma, sans-serif; }
+    main { width: min(420px, 100%); padding: 16px; text-align: center; }
+    h1 { margin: 0 0 12px; font-size: 20px; }
+    video { display: block; width: 100%; max-height: 72svh; background: #000; border-radius: 16px; }
+    .row { display: flex; gap: 8px; margin-top: 12px; }
+    .row a, .row button { flex: 1; padding: 12px; border-radius: 12px; border: 1px solid #3a3a42; background: #1c1c21; color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+    .row .go { background: #f7c600; border-color: #f7c600; color: #16161a; }
+    #msg { min-height: 24px; margin: 8px 0 0; color: #c9c9ce; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>FindMyPic SKW · ใน 50 วินาที</h1>
+    <video src="findmypic-promo.mp4" poster="promo-poster.jpg" controls playsinline preload="metadata"></video>
+    <div class="row">
+      <button type="button" id="share">แชร์</button>
+      <a href="findmypic-promo.mp4" download>ดาวน์โหลดวิดีโอ</a>
+      <a class="go" href="./">ลองค้นรูป</a>
+    </div>
+    <p id="msg" role="status"></p>
+  </main>
+  <script src="video.js"></script>
+</body>
+</html>

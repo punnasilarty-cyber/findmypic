@@ -74,7 +74,7 @@ footer .foot { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px 32px
 footer .foot p { margin: 0 0 8px; }
 footer .foot .legal { grid-column: 1 / -1; margin: 0; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.14); font-size: 12px; }
 @media (max-width: 760px) { footer .foot { grid-template-columns: 1fr; } }
-.beta { margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: #f7c600; color: #16161a; font-size: 10px; font-style: normal; letter-spacing: 0.06em; vertical-align: 2px; }
+.skw { margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: #f7c600; color: #16161a; font-size: 10px; font-style: normal; letter-spacing: 0.06em; vertical-align: 2px; }
 .users { margin: 16px 0 0; text-align: center; font-weight: 600; }
 .substats { margin: 14px 0 0; text-align: center; font-size: 13px; opacity: .65; }
 
@@ -1142,3 +1142,13 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 .drive-steps li { counter-increment: d; position: relative; padding-left: 34px; }
 .drive-steps li::before { content: counter(d); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; border-radius: 50%; background: var(--yellow); color: #1a1a1a; font-weight: 700; font-size: 13px; display: grid; place-items: center; }
 .drive-steps b { color: var(--text); }
+
+/* --- install nudge: a strip above the menu; closed with x it stays away for 14 days --- */
+#install-bar { display: flex; align-items: center; justify-content: center; gap: 12px; height: 48px; box-sizing: border-box; padding: 0 16px; background: var(--yellow); color: #16161a; font-size: 14px; font-weight: 700; }
+#install-bar[hidden] { display: none; }
+#install-bar span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* the strip takes 48px, so the picture stage gives them back and the start button stays on the first screen */
+:root:has(#install-bar:not([hidden])) .story-stage { height: calc(100svh - var(--top-h, 80px) - 48px); }
+#install-bar .button { background: #16161a; border-color: #16161a; color: #fff; }
+#install-bar #install-go[hidden] { display: none; }
+#install-x { border: 0; background: none; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
