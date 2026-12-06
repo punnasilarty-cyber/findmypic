@@ -1154,3 +1154,5 @@ footer .button { background: transparent; color: #fff; border-color: rgba(255, 2
 #install-x { border: 0; background: none; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
 .help-video { margin: 24px 0 8px; text-align: center; }
 .help-video .button { width: 100%; max-width: 420px; justify-content: center; }
+.nope { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+.nope:hover { background: var(--bad); }

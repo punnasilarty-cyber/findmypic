@@ -148,6 +148,18 @@ export function feedbackBuckets(rows, from = 0.8, to = 1.3, step = 0.05) {
   return buckets;
 }
 
+// photos that most people said "not me" to, and the answers per search strictness
+export function notMeSummary(rows, top = 5) {
+  const per = new Map();
+  const byStrictness = { strict: 0, normal: 0, loose: 0 };
+  for (const r of rows) {
+    per.set(r.photo_id, (per.get(r.photo_id) ?? 0) + 1);
+    if (r.strictness in byStrictness) byStrictness[r.strictness]++;
+  }
+  const photos = [...per].map(([photo_id, n]) => ({ photo_id, n })).sort((a, b) => b.n - a.n || a.photo_id.localeCompare(b.photo_id)).slice(0, top);
+  return { photos, byStrictness };
+}
+
 // Supabase free plan: 500 MB of database, 1 GB of files. Change these when the plan changes.
 export const LIMITS = { db: 500 * 1024 ** 2, files: 1024 ** 3 };
 export const STOP_AT = 0.9; // imports stop here, so the site itself keeps working

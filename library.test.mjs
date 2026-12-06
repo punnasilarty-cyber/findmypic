@@ -76,6 +76,16 @@ test('in-app browsers, memories summary and feedback buckets', async () => {
   assert.deepEqual([b[0].n, b[5].n, b[9].n], [2, 1, 1]);
 });
 
+test('not-me summary ranks photos and counts strictness', async () => {
+  const { notMeSummary } = await import('./library.js');
+  const s = notMeSummary([
+    { photo_id: 'b', strictness: 'loose' }, { photo_id: 'a', strictness: 'normal' }, { photo_id: 'b', strictness: 'normal' }, { photo_id: 'c', strictness: 'x' },
+  ], 2);
+  assert.deepEqual(s.photos, [{ photo_id: 'b', n: 2 }, { photo_id: 'a', n: 1 }]);
+  assert.deepEqual(s.byStrictness, { strict: 0, normal: 2, loose: 1 });
+  assert.deepEqual(notMeSummary([]).photos, []);
+});
+
 test('space meters warn, stop at 90% and only estimate room from enough photos', () => {
   const limits = { db: 1000, files: 1000 };
   const low = space({ db_bytes: '100', file_bytes: 200, photos: 20 }, limits);

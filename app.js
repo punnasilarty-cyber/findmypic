@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu } from './face.js?v=1ace0370';
 import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink } from './fb.js?v=8825106e';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, space, megabytes, ahead, byDay, zip, readPages, shareBatch } from './library.js?v=648907bf';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch } from './library.js?v=8c80f992';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 import { boxInFrame, zoomAt } from './hud.js?v=2f8b21fe';
@@ -220,6 +220,20 @@ let surest = [];
 // photos the person said are theirs (their faces widen the next search), and ones they said are not
 const confirmed = new Set();
 const rejected = new Set();
+// "not me" is remembered on this device for this account, so the photo does not come back in the next search
+let notMeKey = '';
+const saveNotMe = () => localStorage.setItem(notMeKey, JSON.stringify([...rejected].slice(-500)));
+function loadNotMe(userId) {
+  notMeKey = `findmypic-notme:${userId ?? ''}`;
+  rejected.clear();
+  try { for (const id of JSON.parse(localStorage.getItem(notMeKey) ?? '[]')) rejected.add(id); } catch { /* a broken value is the same as none */ }
+}
+// the rows of the last search before "not me" took any out, so they can be brought back without searching again
+let lastRows = [];
+function notMeButton() {
+  $('notme-undo').hidden = !rejected.size;
+  $('notme-undo').textContent = `แสดงรูปที่เอาออก (${rejected.size})`;
+}
 const KIND = { album: 'อัลบั้ม: ', post: 'โพสต์: ', fb: '', upload: '' };
 const monthName = (key) => (key ? new Date(`${key}-01T00:00:00`).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) : 'ไม่ทราบวันที่');
 function renderResults(rows) {
@@ -254,6 +268,12 @@ function showResults(first = false) {
       zipLabel();
     };
     fig.append(el('label', { className: 'take', title: 'ติ๊กรูปที่เป็นคุณ เพื่อค้นเพิ่มหรือดาวน์โหลด' }, box));
+    // the "maybe" photos are the ones most often wrong: one tap takes them out without opening each
+    if (!r.sure) {
+      const no = el('button', { type: 'button', className: 'nope', textContent: '✕', title: 'ไม่ใช่รูปเรา', ariaLabel: 'ไม่ใช่รูปเรา' });
+      no.onclick = () => notMe(r);
+      fig.append(no);
+    }
     return fig;
   };
   // sections in the order shown; the viewer walks the same order
@@ -269,6 +289,7 @@ function showResults(first = false) {
   };
   surest = sure;
   zipLabel();
+  notMeButton();
   $('results').hidden = false;
   $('memories-open').hidden = $('share-go').hidden = !found.length;
   $('loose-hint').hidden = searchedAt === 'loose' || found.filter((r) => r.sure).length >= 3;
@@ -289,6 +310,14 @@ function showResults(first = false) {
   $('rf-count').textContent = rows.length === found.length ? '' : `แสดง ${rows.length} จาก ${found.length} รูป`;
 }
 $('rf-group').onchange = $('rf-month').onchange = () => showResults();
+$('notme-undo').onclick = () => {
+  rejected.clear();
+  saveNotMe();
+  notMeButton();
+  if (!lastRows.length) return status('ตั้งไว้แล้ว ค้นใหม่อีกครั้งเพื่อเห็นรูปเหล่านั้น');
+  renderResults(dedupe(lastRows));
+  status('แสดงรูปที่เอาออกกลับมาแล้ว');
+};
 
 const toZip = () => (chosen.size ? found.filter((r) => chosen.has(r.photo_id)) : surest);
 function zipLabel() {
@@ -388,6 +417,7 @@ let canSearch = false;
 async function refreshSearcher(session) {
   if (session === undefined) ({ data: { session } } = await sb.auth.getSession());
   const email = session?.user.email?.toLowerCase() ?? '';
+  if (notMeKey !== `findmypic-notme:${session?.user.id ?? ''}`) loadNotMe(session?.user.id);
   canSearch = !!session && (await sb.rpc('can_search')).data === true;
   $('finder-body').hidden = !canSearch;
   $('no-access').hidden = !session || canSearch;
@@ -431,11 +461,12 @@ async function notMe(r) {
     return false;
   }
   rejected.add(r.photo_id);
+  saveNotMe();
   confirmed.delete(r.photo_id);
   chosen.delete(r.photo_id);
   found = found.filter((x) => x.photo_id !== r.photo_id);
   showResults();
-  status('ขอบคุณ เอารูปนี้ออกจากผลของคุณแล้ว ระบบจะใช้คำตอบนี้ปรับให้แม่นขึ้น');
+  status('ขอบคุณ เอารูปนี้ออกแล้ว และจะไม่โผล่ในการค้นครั้งหน้า · กด "แสดงรูปที่เอาออก" ถ้ากดผิด');
   return true;
 }
 
@@ -910,12 +941,19 @@ async function loadOverview() {
   if (!libraryOk) $('kinds').replaceChildren();
 
   // where people said "not me": strangers slipping in close to 1.05 mean the bar for "sure" is too loose
-  const { data: answers } = await sb.from('match_feedback').select('distance, sure').limit(5000);
+  const { data: answers } = await sb.from('match_feedback').select('photo_id, distance, sure, strictness').limit(5000);
   const said = answers ?? [];
   const wrongSure = said.filter((r) => r.sure).length;
+  const wrongMaybe = said.length - wrongSure;
   $('feedback-note').textContent = !said.length ? 'ยังไม่มีใครกด "ไม่ใช่รูปเรา"'
-    : `กดไปแล้ว ${said.length.toLocaleString('th-TH')} ครั้ง · เป็นรูปที่ระบบบอกว่า "ใช่แน่" ${wrongSure.toLocaleString('th-TH')} ครั้ง${
+    : `กดไปแล้ว ${said.length.toLocaleString('th-TH')} ครั้ง · เป็นรูปที่ระบบบอกว่า "ใช่แน่" ${wrongSure.toLocaleString('th-TH')} ครั้ง · "อาจจะใช่" ${wrongMaybe.toLocaleString('th-TH')} ครั้ง${
       wrongSure / said.length > 0.3 ? ' · มากเกินไป ควรลดเกณฑ์ "ใช่แน่" ลง' : ''}`;
+  const { photos: topNotMe, byStrictness } = notMeSummary(said);
+  $('feedback-by').hidden = !said.length;
+  $('feedback-by').textContent = `ตามความเข้มการค้น: เข้ม ${byStrictness.strict} · ปกติ ${byStrictness.normal} · กว้าง ${byStrictness.loose}`;
+  const nameOf = new Map(library.map((p) => [p.id, p.name]));
+  $('feedback-top-title').hidden = !topNotMe.length;
+  $('feedback-top').replaceChildren(...topNotMe.map((t) => el('li', {}, el('span', { textContent: nameOf.get(t.photo_id) ?? t.photo_id }), el('small', { textContent: `${t.n} คนตอบว่าไม่ใช่` }))));
   const buckets = feedbackBuckets(said);
   const peak = Math.max(1, ...buckets.map((b) => b.n));
   $('feedback-bars').hidden = !said.length;
@@ -1706,7 +1744,7 @@ function clearSearch() {
   $('noface').hidden = true;
   lastQuery = null;
   confirmed.clear();
-  rejected.clear();
+  lastRows = [];
   if ($('shot').src) URL.revokeObjectURL($('shot').src);
   $('shot').removeAttribute('src');
   $('shot').hidden = true;
@@ -1767,7 +1805,8 @@ async function search(descriptor, done, level = 'normal') {
   // without the sources the photos still show
   const { data: from } = data.length ? await sb.rpc('photo_sources', { ids: data.map((r) => r.photo_id) }) : { data: [] };
   const byId = new Map((from ?? []).map((s) => [s.photo_id, s]));
-  renderResults(dedupe(data.filter((r) => !rejected.has(r.photo_id)).map((r) => ({ ...r, ...byId.get(r.photo_id) }))));
+  lastRows = data.map((r) => ({ ...r, ...byId.get(r.photo_id) }));
+  renderResults(dedupe(lastRows.filter((r) => !rejected.has(r.photo_id))));
   // a wider search is asked for to see more, so its extra photos start open
   $('maybe-box').open = level === 'loose';
   $('results').scrollIntoView();
