@@ -173,7 +173,7 @@ vec3 picture(vec2 uv) {
   return texture2D(uTex, (uCell + vec2(c.x, 1.0 - c.y)) / ${CELLS}.0).rgb;
 }
 void main() {
-  // a card that hardly moves needs one sample, not 6: far less work for a phone
+  // a card that hardly moves needs one sample, not 4: far less work for a phone
   if (dot(uBlur, uBlur) < 0.00002) {
     float still = inside(vUv);
     gl_FragColor = vec4(picture(vUv) * uLight, 1.0) * still * uAlpha;
@@ -182,14 +182,14 @@ void main() {
   vec3 colour = vec3(0.0);
   float cover = 0.0;
   // red, green and blue are smeared from slightly different places: coloured edges when moving
-  for (int i = 0; i < 6; i++) {
-    float s = float(i) / 5.0 - 0.5;
+  for (int i = 0; i < 4; i++) {
+    float s = float(i) / 3.0 - 0.5;
     vec2 r = vUv + uBlur * (s + 0.22), g = vUv + uBlur * s, b = vUv + uBlur * (s - 0.22);
     float m = inside(g); // one test for all three colours: the coloured fringe stays, the cost drops by a third
     colour += vec3(picture(r).r, picture(g).g, picture(b).b) * m;
     cover += m;
   }
-  gl_FragColor = vec4(colour * uLight, cover) / 6.0 * uAlpha;
+  gl_FragColor = vec4(colour * uLight, cover) / 4.0 * uAlpha;
 }`;
 
 // how far the pictures have come, for the loading screen (app.js shows it); read by anyone who starts late
@@ -380,11 +380,15 @@ function start(story) {
       const det = ex[0] * ey[1] - ex[1] * ey[0];
       let bx = 0;
       let by = 0;
-      if (Math.abs(det) > 0.002) {
+      // A card seen edge-on (small det) would get a wild smear; a smear under 3% of the card cannot be seen. Both are
+      // drawn with one sample instead of four: in the turning drum that is nearly every card, and it was the GPU
+      // overload that froze the whole page on phones.
+      if (Math.abs(det) > 0.01) {
         bx = (vx * ey[1] - vy * ey[0]) / det;
         by = (vy * ex[0] - vx * ex[1]) / det;
         const length = Math.hypot(bx, by);
-        if (length > 0.22) { bx *= 0.22 / length; by *= 0.22 / length; }
+        if (length < 0.03) bx = by = 0;
+        else if (length > 0.22) { bx *= 0.22 / length; by *= 0.22 / length; }
       }
       const normal = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]];
       const size = Math.hypot(...normal) || 1;
