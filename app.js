@@ -952,6 +952,32 @@ async function squeeze(limit) {
 $('squeeze-try').onclick = () => squeeze(20);
 $('squeeze-all').onclick = () => squeeze(Infinity);
 
+// Files left in storage by photos that are gone. The database picks them; deleting goes through Storage.
+$('orphans-clear').onclick = async () => {
+  const note = $('orphans-note');
+  const button = $('orphans-clear');
+  button.disabled = true;
+  try {
+    note.textContent = 'กำลังตรวจ…';
+    const files = must(await sb.rpc('orphan_thumbs'));
+    if (!files.length) note.textContent = 'ไม่มีไฟล์ค้าง';
+    else if (!confirm(`ลบไฟล์ค้าง ${files.length} ไฟล์ (${megabytes(files.reduce((sum, f) => sum + f.bytes, 0))}) ถาวร ย้อนกลับไม่ได้`)) note.textContent = 'ยกเลิกแล้ว ไม่ได้ลบอะไร';
+    else {
+      let gone = 0;
+      for (let from = 0; from < files.length; from += 100) {
+        gone += must(await sb.storage.from('thumbs').remove(files.slice(from, from + 100).map((f) => f.name))).length;
+        note.textContent = `ลบแล้ว ${gone} จาก ${files.length} ไฟล์`;
+      }
+      if (gone < files.length) note.textContent += ' · บางไฟล์ลบไม่ได้';
+      else if (files.length === 1000) note.textContent += ' · ยังมีอีก กดซ้ำได้';
+      await checkSpace();
+    }
+  } catch (error) {
+    note.textContent = `ล้างไม่สำเร็จ: ${error.message}`;
+  }
+  button.disabled = false;
+};
+
 // false until the list of photos has loaded: counts would read 0 and an import would think all is new
 let libraryOk = false;
 // each part loads on its own: one that fails is named, the rest still show
