@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>เชื่อม Google Drive — FindMyPic</title>
+  <link rel="icon" href="logo-cut.png">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css?v=b7cdf56d">
+  <link rel="stylesheet" href="guide.css?v=13816b1a">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./">
+      <span class="mark logo" aria-hidden="true"><img src="logo-cut.png" alt=""></span>
+      <span><b>FindMyPic</b><small>โรงเรียนสังขะวิทยาคม</small></span>
+    </a>
+  </header>
+  <main class="guide-page">
+    <h1>เปิดใช้ "ดึงรูปจาก Google Drive"</h1>
+    <p>ข้อ 1–4 ตั้งค่าใน Google ครั้งเดียว (ราว 10 นาที) ข้อ 5–8 คือสิ่งที่ทำทุกครั้งที่จะดึงรูป ไม่มีค่าใช้จ่าย</p>
+    <div class="need"><b>เตรียมก่อนเริ่ม</b><ul>
+      <li>คอมพิวเตอร์ (ทำบนมือถือได้แต่เมนูหายาก)</li>
+      <li>บัญชี Google ที่สร้าง OAuth Client ของเว็บนี้ (ใช้ตั้งค่า)</li>
+      <li>บัญชีแอดมินของเว็บนี้ที่เปิดโฟลเดอร์รูปใน Drive ได้ (ใช้ดึงรูป)</li>
+      <li>โรงเรียนอนุญาตให้นำรูปเข้าระบบ และแจ้งนักเรียน ผู้ปกครองแล้ว</li>
+    </ul></div>
+    <p class="tip warn">ห้ามส่ง <b>Client Secret</b> หรือรหัสผ่านให้ใคร ถ้าแคปจอส่งให้คนช่วย ให้บังช่องนั้นก่อน</p>
+    <nav aria-label="ขั้นตอน"><ol>
+      <li><a href="#s1">เลือกโปรเจกต์</a></li>
+      <li><a href="#s2">เปิด Drive API</a></li>
+      <li><a href="#s3">เพิ่มสิทธิ์</a></li>
+      <li><a href="#s4">ดู Audience</a></li>
+      <li><a href="#s5">เชื่อมในเว็บ</a></li>
+      <li><a href="#s6">คัดลอกลิงก์โฟลเดอร์</a></li>
+      <li><a href="#s7">ตรวจรูป</a></li>
+      <li><a href="#s8">ดึงรูป</a></li>
+    </ol></nav>
+    <section class="step" id="s1">
+      <h2><b>1</b>เลือกโปรเจกต์ Google Cloud ให้ถูก</h2>
+      <ol>
+        <li>เปิด <a href="https://console.cloud.google.com/auth/clients?hl=en" target="_blank" rel="noopener">หน้า Clients ของ Google Auth Platform</a> (ลิงก์ในคู่มือเปิดเป็นภาษาอังกฤษ ชื่อปุ่มจะตรงกัน)</li>
+        <li>ล็อกอินด้วยบัญชีที่ใช้ตั้งค่าล็อกอินของเว็บนี้ ตรวจรูปโปรไฟล์มุมขวาบน</li>
+        <li>กด<b>ชื่อโปรเจกต์</b>ที่แถบบนซ้าย แล้วเลือกโปรเจกต์ของเว็บนี้</li>
+        <li>ในตาราง กดชื่อ Client ชนิด <b>Web application</b></li>
+        <li>เลื่อนไปที่ <b>Authorized redirect URIs</b> ต้องมีบรรทัดนี้ <code>https://bukvoafoxemoppmsrekf.supabase.co/auth/v1/callback</code></li>
+        <li>ดูอย่างเดียว <b>ไม่ต้องแก้ และไม่ต้องกด Save</b></li>
+      </ol>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>console.cloud.google.com/auth/clients</span></div><div class="pane"><div class="line"><span class="field hit" data-n="1">โปรเจกต์ของเว็บนี้ ▾</span><b>Google Auth Platform</b></div><div class="cols"><div><b>Authorized redirect URIs</b><span class="field hit" data-n="2">https://bukvoafoxemoppmsrekf.supabase.co/auth/v1/callback</span></div><div class="side"><span>Overview</span><span>Branding</span><span>Audience</span><span class="opt">Clients</span><span>Data Access</span></div></div></div></div><figcaption><b>ภาพจำลอง</b> เช็กที่อยู่ callback ให้ตรงตัวอักษร</figcaption></figure>
+      <div class="seen"><b>✓ ผลที่ควรเห็นก่อนไปต่อ</b><p>เจอบรรทัด callback ของเว็บนี้ แปลว่าอยู่ถูกโปรเจกต์ ใช้โปรเจกต์นี้ตลอดข้อ 2–4</p></div>
+      <details class="stuck"><summary>ถ้าหน้าจอไม่ตรง หรือติดตรงนี้</summary><dl>
+        <dt>ไม่มี Client เลย หรือ callback ไม่ตรง</dt><dd>เลือกโปรเจกต์ผิด หรือล็อกอินผิดบัญชี สลับแล้วดูใหม่</dd>
+        <dt>จำไม่ได้ว่าโปรเจกต์ไหน</dt><dd>ใน Supabase ของเว็บ ไปที่ Authentication → Providers → Google จะเห็น Client ID ตัวเลขหน้าขีดคือเลขโปรเจกต์ (Project number)</dd>
+        <dt>ขึ้นปุ่ม Get started แทนตาราง</dt><dd>โปรเจกต์นี้ยังไม่เคยตั้งค่าล็อกอิน แปลว่าเลือกผิดโปรเจกต์ (เว็บนี้ล็อกอินได้อยู่แล้ว)</dd>
+      </dl></details>
+    </section>
+    <section class="step" id="s2">
+      <h2><b>2</b>เปิด Google Drive API</h2>
+      <ol>
+        <li>เปิด <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com?hl=en" target="_blank" rel="noopener">หน้า Google Drive API</a></li>
+        <li>ตรวจชื่อโปรเจกต์ที่แถบบนว่ายังเป็นตัวเดียวกับข้อ 1</li>
+        <li>กดปุ่ม <b>Enable</b> แล้วรอจนหน้าเปลี่ยน</li>
+      </ol>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>console.cloud.google.com/apis/library</span></div><div class="pane"><b>Google Drive API</b><small>Google Enterprise API</small><div class="line"><span class="btn hit" data-n="1">Enable</span></div></div></div><figcaption><b>ภาพจำลอง</b> กดครั้งเดียว</figcaption></figure>
+      <div class="seen"><b>✓ ผลที่ควรเห็นก่อนไปต่อ</b><p>เห็นปุ่ม <b>Manage</b> หรือคำว่า <b>API Enabled</b></p></div>
+      <details class="stuck"><summary>ถ้าหน้าจอไม่ตรง หรือติดตรงนี้</summary><dl>
+        <dt>ไม่มีปุ่ม Enable มีแต่ Manage</dt><dd>เปิดอยู่แล้ว ข้ามไปข้อ 3</dd>
+        <dt>ขึ้นว่าไม่มีสิทธิ์</dt><dd>บัญชีนี้ไม่ใช่เจ้าของหรือผู้แก้ไขโปรเจกต์ ใช้บัญชีที่สร้างโปรเจกต์</dd>
+      </dl></details>
+    </section>
+    <section class="step" id="s3">
+      <h2><b>3</b>เพิ่มสิทธิ์ drive.readonly</h2>
+      <ol>
+        <li>เปิด <a href="https://console.cloud.google.com/auth/scopes?hl=en" target="_blank" rel="noopener">หน้า Data Access</a></li>
+        <li>กดปุ่ม <b>Add or remove scopes</b> แผงจะเลื่อนออกมาทางขวา</li>
+        <li>ในช่อง <b>Filter</b> พิมพ์ <code>drive.readonly</code></li>
+        <li>ติ๊กช่องหน้าแถว <code>https://www.googleapis.com/auth/drive.readonly</code> <b>แถวเดียว</b> ห้ามติ๊ก <code>/auth/drive</code> เฉย ๆ เพราะจะแก้และลบไฟล์ได้</li>
+        <li>ถ้าไม่มีแถวนั้น เลื่อนลงล่างสุดของแผง ที่ <b>Manually add scopes</b> วาง <code>https://www.googleapis.com/auth/drive.readonly</code> แล้วกด <b>Add to table</b></li>
+        <li>กด <b>Update</b> ล่างแผง</li>
+        <li>กลับมาที่หน้า Data Access เลื่อนลงล่างสุด แล้วกด <b>Save</b></li>
+      </ol>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>console.cloud.google.com/auth/scopes</span></div><div class="pane"><b>Update selected scopes</b><span class="field">Filter  drive.readonly</span><span class="opt hit" data-n="1">☑ Google Drive API · .../auth/drive.readonly</span><span class="opt">☐ Google Drive API · .../auth/drive</span><div class="line end"><span class="btn hit" data-n="2">Update</span></div></div></div><figcaption><b>ภาพจำลอง</b> ในแผงด้านขวา ติ๊กแถว readonly เท่านั้น</figcaption></figure>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>console.cloud.google.com/auth/scopes</span></div><div class="pane"><b>Your restricted scopes</b><span class="opt">Google Drive API · .../auth/drive.readonly</span><div class="line"><span class="btn hit" data-n="3">Save</span></div></div></div><figcaption><b>ภาพจำลอง</b> อย่าลืม Save อีกครั้ง ไม่งั้นสิทธิ์หาย</figcaption></figure>
+      <div class="seen"><b>✓ ผลที่ควรเห็นก่อนไปต่อ</b><p>รีเฟรชหน้าแล้ว <code>drive.readonly</code> ยังอยู่ในหมวด <b>Your restricted scopes</b></p></div>
+      <details class="stuck"><summary>ถ้าหน้าจอไม่ตรง หรือติดตรงนี้</summary><dl>
+        <dt>รีเฟรชแล้วหายไป</dt><dd>ยังไม่ได้กด Save ล่างหน้า ทำข้อ 2–7 ใหม่</dd>
+        <dt>ค้นแล้วไม่เจอในตาราง</dt><dd>ยังไม่ได้ Enable ในข้อ 2 หรือใช้ Manually add scopes</dd>
+        <dt>มีแถบเตือนให้ส่งยืนยันแอป (verification)</dt><dd>ไม่ต้องส่ง ใช้กับแอดมินไม่กี่คนได้เลย</dd>
+      </dl></details>
+    </section>
+    <section class="step" id="s4">
+      <h2><b>4</b>ดูสถานะที่หน้า Audience</h2>
+      <ol>
+        <li>เปิด <a href="https://console.cloud.google.com/auth/audience?hl=en" target="_blank" rel="noopener">หน้า Audience</a></li>
+        <li>ดูบรรทัด <b>Publishing status</b> แล้วทำตามกรณีด้านล่าง</li>
+        <li><b>ถ้าเป็น Testing</b>: ที่หัวข้อ <b>Test users</b> กด <b>Add users</b> พิมพ์อีเมลแอดมินทุกคนที่จะดึงรูป แล้วกด <b>Save</b></li>
+        <li><b>ถ้าเป็น In production</b>: ไม่ต้องทำอะไร</li>
+        <li>ไม่ต้องกด Publish app, Back to testing หรือ Submit for verification</li>
+      </ol>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>console.cloud.google.com/auth/audience</span></div><div class="pane"><div class="line between"><b>Publishing status</b><span class="chip">Testing</span></div><div class="line between"><b>Test users</b><span class="btn hit" data-n="1">Add users</span></div><span class="field">admin@example.com</span><div class="line end"><span class="btn hit" data-n="2">Save</span></div></div></div><figcaption><b>ภาพจำลอง</b> กรณี Testing เท่านั้น</figcaption></figure>
+      <div class="seen"><b>✓ ผลที่ควรเห็นก่อนไปต่อ</b><p>สถานะ Testing: อีเมลแอดมินอยู่ในรายการ Test users · สถานะ In production: ผ่านได้เลย</p></div>
+      <details class="stuck"><summary>ถ้าหน้าจอไม่ตรง หรือติดตรงนี้</summary><dl>
+        <dt>นักเรียนจะล็อกอินไม่ได้ไหม</dt><dd>ได้เหมือนเดิม นักเรียนใช้แค่ชื่อกับอีเมล ไม่ถูกขอสิทธิ์ Drive</dd>
+        <dt>Testing ต้องทำอะไรซ้ำไหม</dt><dd>สิทธิ์ที่กดอนุญาตหมดอายุใน 7 วัน แค่กดเชื่อมใหม่ในเว็บ</dd>
+      </dl></details>
+    </section>
+    <section class="step" id="s5">
+      <h2><b>5</b>เชื่อม Google Drive ในเว็บ</h2>
+      <ol>
+        <li>กลับมาที่เว็บ <a href="./#/admin" target="_blank" rel="noopener">หน้าแอดมิน</a> ล็อกอินด้วยบัญชีแอดมิน</li>
+        <li>กดแท็บ <b>เพิ่มรูป</b> หาการ์ด <b>ดึงรูปจาก Google Drive</b></li>
+        <li>กด <b>เชื่อม Google Drive</b> แล้วเลือกบัญชีเดียวกับที่ล็อกอินเว็บ</li>
+        <li>ถ้าขึ้น <b>Google hasn't verified this app</b> กด <b>Advanced</b> แล้วกด <b>Go to … (unsafe)</b> ทำเฉพาะเมื่อชื่อที่แสดงเป็นแอปของเราเอง</li>
+        <li><b>ติ๊กช่องดูและดาวน์โหลดไฟล์ใน Google Drive</b> (ถ้ามีช่องให้ติ๊ก) แล้วกด <b>Continue</b></li>
+      </ol>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>accounts.google.com</span></div><div class="pane"><div class="dialog"><b>Google hasn’t verified this app</b><span class="hit" data-n="1">Advanced</span><span class="hit" data-n="2">Go to FindMyPic (unsafe)</span></div></div></div><figcaption><b>ภาพจำลอง</b> หน้าเตือนของแอปที่ยังไม่ยืนยัน</figcaption></figure>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>accounts.google.com</span></div><div class="pane"><div class="dialog"><b>FindMyPic wants access</b><span class="opt hit" data-n="3">☑ See and download all your Google Drive files</span><div class="line end"><span class="btn quiet">Cancel</span><span class="btn hit" data-n="4">Continue</span></div></div></div></div><figcaption><b>ภาพจำลอง</b> ถ้าไม่ติ๊ก จะดึงรูปไม่ได้</figcaption></figure>
+      <div class="seen"><b>✓ ผลที่ควรเห็นก่อนไปต่อ</b><p>ป้ายบนการ์ดขึ้นว่า <b>เชื่อมต่อแล้ว · อีก … นาที</b></p></div>
+      <details class="stuck"><summary>ถ้าหน้าจอไม่ตรง หรือติดตรงนี้</summary><dl>
+        <dt>Error 403: access_denied</dt><dd>อีเมลนี้ไม่อยู่ใน Test users กลับไปข้อ 4</dd>
+        <dt>กลับมาแล้วยังขึ้น ยังไม่เชื่อมต่อ</dt><dd>กดเชื่อมใหม่จากการ์ดนี้ และใช้บัญชีเดียวกับที่ล็อกอินเว็บ</dd>
+        <dt>บัญชีโรงเรียนขึ้นว่าถูกบล็อกโดยผู้ดูแล</dt><dd>ผู้ดูแลบัญชีของโรงเรียนต้องอนุญาตแอป หรือแชร์โฟลเดอร์ให้บัญชีส่วนตัวที่เป็นแอดมินเว็บ</dd>
+      </dl></details>
+    </section>
+    <section class="step" id="s6">
+      <h2><b>6</b>คัดลอกลิงก์โฟลเดอร์ใน Drive</h2>
+      <ol>
+        <li>เปิด <a href="https://drive.google.com" target="_blank" rel="noopener">drive.google.com</a> ด้วยบัญชีที่เชื่อม</li>
+        <li>จัดรูปเป็นโฟลเดอร์ตามกิจกรรม เพราะ<b>ชื่อโฟลเดอร์จะเป็นชื่อกิจกรรม</b>ในเว็บ เช่น <code>กีฬาสี 2569</code></li>
+        <li>คลิกขวาที่โฟลเดอร์ใหญ่ → <b>แชร์</b> → <b>คัดลอกลิงก์</b> (โฟลเดอร์ย่อยจะถูกดึงด้วย)</li>
+        <li>ไม่ต้องเปลี่ยนเป็น "ทุกคนที่มีลิงก์" รูปนักเรียนไม่ควรเปิดสาธารณะ</li>
+      </ol>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>drive.google.com</span></div><div class="pane"><div class="pick-menu"><small>📁 รูปกิจกรรม 2569</small><span>เปิด</span><span class="on">แชร์ → คัดลอกลิงก์</span><span>เปลี่ยนชื่อ</span></div><span class="field">https://drive.google.com/drive/folders/1AbC…</span></div></div><figcaption><b>ภาพจำลอง</b> ลิงก์ต้องมีคำว่า /folders/</figcaption></figure>
+      <div class="seen"><b>✓ ผลที่ควรเห็นก่อนไปต่อ</b><p>ได้ลิงก์หน้าตา <code>https://drive.google.com/drive/folders/…</code></p></div>
+      <details class="stuck"><summary>ถ้าหน้าจอไม่ตรง หรือติดตรงนี้</summary><dl>
+        <dt>ได้ลิงก์ที่มี /file/d/</dt><dd>เป็นลิงก์รูปเดียว ให้คัดลอกจากโฟลเดอร์</dd>
+        <dt>เป็นโฟลเดอร์ที่คนอื่นแชร์มา</dt><dd>ใช้ได้ ถ้าบัญชีที่เชื่อมเปิดดูได้</dd>
+      </dl></details>
+    </section>
+    <section class="step" id="s7">
+      <h2><b>7</b>ตรวจรูปก่อนดึง</h2>
+      <ol>
+        <li>ที่การ์ดเดิม วางลิงก์ในช่อง <b>ลิงก์โฟลเดอร์ใน Drive</b></li>
+        <li>กด <b>1. ตรวจรูปในโฟลเดอร์</b> ขั้นนี้แค่นับ ยังไม่ดาวน์โหลดหรือบันทึกอะไร</li>
+        <li>อ่านรายการว่าแต่ละโฟลเดอร์มีกี่รูป และใหม่กี่รูป</li>
+        <li>ถ้าเจอโฟลเดอร์ที่ไม่ควรเข้าระบบ ให้ย้ายออกใน Drive แล้วตรวจใหม่</li>
+      </ol>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>FindMyPic · แอดมิน</span></div><div class="pane"><span class="field">https://drive.google.com/drive/folders/1AbC…</span><div class="line"><span class="btn hit" data-n="1">1. ตรวจรูปในโฟลเดอร์</span></div><div class="line between"><span>กีฬาสี</span><b>120 รูป · ใหม่ 120</b></div><div class="line between"><span>วันไหว้ครู</span><b>45 รูป · ใหม่ 0</b></div></div></div><figcaption><b>ภาพจำลอง</b> ตัวเลขเป็นตัวอย่าง</figcaption></figure>
+      <div class="seen"><b>✓ ผลที่ควรเห็นก่อนไปต่อ</b><p>ขึ้นว่า <b>ตรวจครบแล้ว</b> และปุ่มที่สองบอกจำนวนรูปใหม่</p></div>
+      <details class="stuck"><summary>ถ้าหน้าจอไม่ตรง หรือติดตรงนี้</summary><dl>
+        <dt>ไม่พบโฟลเดอร์นี้</dt><dd>ลิงก์ผิด หรือบัญชีที่เชื่อมไม่มีสิทธิ์เปิด</dd>
+        <dt>Google ไม่อนุญาต</dt><dd>ทำข้อ 2 และ 3 ให้ครบ แล้วกดเชื่อมใหม่โดยติ๊กช่อง Drive ถ้าเพิ่งเปิด API รอ 2–3 นาที</dd>
+        <dt>เปิดไม่ได้ … ไฟล์</dt><dd>ระบบรับ JPG, PNG, WebP ไฟล์ HEIC จาก iPhone ต้องแปลงเป็น JPG ก่อน</dd>
+      </dl></details>
+    </section>
+    <section class="step" id="s8">
+      <h2><b>8</b>ดึงรูปเข้าคลัง</h2>
+      <ol>
+        <li>ครั้งแรกให้ลองโฟลเดอร์เล็ก ๆ สัก 5–10 รูปก่อน</li>
+        <li>กด <b>2. ดึงรูปใหม่</b></li>
+        <li>เปิดหน้านี้ค้างไว้ เสียบสายชาร์จ ปิดโหมดพักเครื่อง ระบบอ่านใบหน้าในเครื่องคุณทีละรูป</li>
+        <li>อยากหยุดกด <b>หยุด</b> ครั้งหน้ารูปที่ดึงแล้วจะข้ามเอง</li>
+        <li>ดึงเสร็จไปที่แท็บ <b>คลังรูป</b> ตรวจว่ารูปขึ้นถูก แล้วลองค้นด้วยใบหน้าหนึ่งครั้ง</li>
+      </ol>
+      <figure><div class="win"><div class="bar"><i></i><i></i><i></i><span>FindMyPic · แอดมิน</span></div><div class="pane"><div class="line"><span class="btn hit" data-n="1">2. ดึงรูปใหม่ 120 รูป</span><span class="btn quiet">หยุด</span></div><div class="line"><span class="chip">เจอ 165</span><span class="chip">เพิ่มใหม่ 38</span><span class="chip">มีอยู่แล้ว 45</span><span class="chip">ไม่สำเร็จ 0</span></div></div></div><figcaption><b>ภาพจำลอง</b> ระหว่างดึง ตัวเลขจะขยับ</figcaption></figure>
+      <div class="seen"><b>✓ ผลที่ควรเห็นก่อนไปต่อ</b><p>ขึ้นว่า <b>ดึงครบแล้ว เพิ่มรูปใหม่ … รูป</b> (รูปซ้ำจากแหล่งอื่นจะถูกข้าม)</p></div>
+      <details class="stuck"><summary>ถ้าหน้าจอไม่ตรง หรือติดตรงนี้</summary><dl>
+        <dt>หยุดกลางทางเพราะการเชื่อมหมดอายุ</dt><dd>การเชื่อมอยู่ได้ราว 1 ชั่วโมง กดเชื่อมใหม่ ตรวจ แล้วดึงต่อ</dd>
+        <dt>หยุดเพราะพื้นที่เต็ม</dt><dd>พื้นที่เก็บของฐานข้อมูลใกล้เต็ม ลบรูปที่ไม่ใช้ในแท็บคลังรูปก่อน</dd>
+        <dt>ช้ามาก</dt><dd>ใช้คอมพิวเตอร์ที่มีการ์ดจอ ใช้ Chrome หรือ Edge และอย่าย่อหน้าต่างทิ้งไว้นาน</dd>
+      </dl></details>
+    </section>
+    <h2>ข้อควรรู้</h2>
+    <ul>
+      <li>สิทธิ์นี้อ่านไฟล์ได้ทั้ง Drive ของบัญชีที่เชื่อม แต่แก้หรือลบไม่ได้ เว็บอ่านเฉพาะโฟลเดอร์ที่วางลิงก์ และไม่เก็บโทเคนลงฐานข้อมูล</li>
+      <li>แอปที่ยังไม่ยืนยันรับผู้ใช้ผ่านหน้าเตือนได้ 100 คนตลอดอายุโปรเจกต์ ปุ่มนี้จึงใช้เฉพาะแอดมิน</li>
+      <li>อยากถอนสิทธิ์ ไปที่ <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">การเชื่อมต่อของบัญชี Google</a> แล้วลบแอปออก</li>
+    </ul>
+    <p class="note">ภาพในหน้านี้วาดขึ้นเอง ไม่ใช่ภาพหน้าจอจริง ตรวจชื่อเมนูเมื่อ 7 ธ.ค. 2569 ถ้าหน้าจอของ Google เปลี่ยน ให้หาคำเดียวกันบนหน้าจอ</p>
+  </main>
+  <footer><div><p>จัดทำโดย Punnasin Namwat</p></div></footer>
+</body>
+</html>
