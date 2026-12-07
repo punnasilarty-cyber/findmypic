@@ -906,6 +906,52 @@ async function noRoom() {
 const SPACE_EVERY = 20; // photos between checks while adding
 $('space-check').onclick = () => checkSpace();
 
+// Re-saves stored thumbnails smaller, at the same path, so nothing that points at them changes.
+// shortcut: no marker of what was squeezed; a second pass saves under 20% on those, so they are skipped. Re-import a photo to get the sharper copy back.
+const SQUEEZE_QUALITY = 0.65;
+async function squeeze(limit) {
+  const note = $('squeeze-note');
+  const buttons = [$('squeeze-try'), $('squeeze-all')];
+  buttons.forEach((b) => (b.disabled = true));
+  let seen = 0, done = 0, saved = 0, failed = 0;
+  const show = () => (note.textContent = `ตรวจแล้ว ${seen} รูป · บีบแล้ว ${done} รูป · ประหยัด ${megabytes(saved)}${failed ? ` · พลาด ${failed}` : ''}`);
+  const one = async (path) => {
+    const old = await (await fetch(thumbUrl(path), { cache: 'reload' })).blob();
+    const bitmap = await createImageBitmap(old);
+    const canvas = await shrink(bitmap, bitmap.width, bitmap.height, 800);
+    bitmap.close();
+    const small = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', SQUEEZE_QUALITY));
+    if (small && small.size < old.size * 0.8) {
+      must(await sb.storage.from('thumbs').upload(path, small, { contentType: 'image/jpeg', upsert: true }));
+      saved += old.size - small.size;
+      done++;
+    }
+  };
+  try {
+    const paths = [];
+    for (let from = 0; paths.length < limit; from += 1000) {
+      const rows = must(await sb.from('photos').select('thumb_path').order('id').range(from, from + 999));
+      paths.push(...rows.map((r) => r.thumb_path));
+      if (rows.length < 1000) break;
+    }
+    const queue = paths.slice(0, limit);
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let path; (path = queue.shift()); ) {
+        try { await one(path); } catch { failed++; }
+        seen++;
+        if (seen % 10 === 0) show();
+      }
+    }));
+    show();
+    await checkSpace();
+  } catch (error) {
+    note.textContent = `หยุดกลางคัน: ${error.message}`;
+  }
+  buttons.forEach((b) => (b.disabled = false));
+}
+$('squeeze-try').onclick = () => squeeze(20);
+$('squeeze-all').onclick = () => squeeze(Infinity);
+
 // false until the list of photos has loaded: counts would read 0 and an import would think all is new
 let libraryOk = false;
 // each part loads on its own: one that fails is named, the rest still show
@@ -1220,7 +1266,7 @@ async function readPhoto(image) {
   bitmap.close();
   const faces = await readFaces(canvas, true);
   const small = await shrink(canvas, canvas.width, canvas.height, 800);
-  const blob = await new Promise((ok) => small.toBlob(ok, 'image/jpeg', 0.85));
+  const blob = await new Promise((ok) => small.toBlob(ok, 'image/jpeg', SQUEEZE_QUALITY));
   return { faces, blob, fp: printOf(small, small.width, small.height) };
 }
 
