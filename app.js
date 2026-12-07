@@ -907,7 +907,7 @@ const SPACE_EVERY = 20; // photos between checks while adding
 $('space-check').onclick = () => checkSpace();
 
 // Re-saves stored thumbnails smaller, at the same path, so nothing that points at them changes.
-// shortcut: no marker of what was squeezed; a second pass saves under 20% on those, so they are skipped. Re-import a photo to get the sharper copy back.
+// Squeezed files are left out by the database (0024); one that would save under 20% is kept and looked at again next time. Re-import a photo to get the sharper copy back.
 const SQUEEZE_QUALITY = 0.65;
 async function squeeze(limit) {
   const note = $('squeeze-note');
@@ -933,13 +933,7 @@ async function squeeze(limit) {
     }
   };
   try {
-    const paths = [];
-    for (let from = 0; paths.length < limit; from += 1000) {
-      const rows = must(await sb.from('photos').select('thumb_path').order('id').range(from, from + 999));
-      paths.push(...rows.map((r) => r.thumb_path));
-      if (rows.length < 1000) break;
-    }
-    const queue = paths.slice(0, limit);
+    const queue = must(await sb.rpc('unsqueezed_thumbs')).slice(0, limit);
     total = queue.length;
     // 12 at a time: the wait is the network, not this device; more only crowds a home line
     await Promise.all(Array.from({ length: 12 }, async () => {
