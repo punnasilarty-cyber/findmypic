@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu, ORT } from './face.js?v=cec8e369';
 import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink } from './fb.js?v=8825106e';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch } from './library.js?v=3e20ad9c';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch, fingerprint, samePicture, sameFaces } from './library.js?v=00bfe045';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 import { boxInFrame, zoomAt } from './hud.js?v=2f8b21fe';
@@ -1012,7 +1012,7 @@ const filtered = () => filterPhotos(library, { q: $('q').value, view: $('view').
 
 async function loadLibrary() {
   const rows = await readAll(() => sb.from('photos')
-    .select('id, name, fb_link, thumb_path, hidden, indexed_at, album, album_link, post_link, post_text, taken_at, face_count')
+    .select('id, name, fb_link, thumb_path, hidden, indexed_at, album, album_link, post_link, post_text, taken_at, face_count, fp')
     .order('indexed_at', { ascending: false }).order('id'));
   library = rows.map((p) => ({ ...p, faces: p.face_count }));
   picked = new Set();
@@ -1215,14 +1215,78 @@ async function readPhoto(image) {
   const faces = await readFaces(canvas, true);
   const small = await shrink(canvas, canvas.width, canvas.height, 800);
   const blob = await new Promise((ok) => small.toBlob(ok, 'image/jpeg', 0.85));
-  return { faces, blob };
+  return { faces, blob, fp: printOf(small, small.width, small.height) };
 }
 
-async function savePhoto({ id, name, link = null, album = null, albumLink = null, postLink = null, postText = null, taken = null }, { faces, blob }) {
+// the 800 px picture, so a photo read now and one read back from storage give the same fingerprint
+function printOf(picture, width, height) {
+  const tiny = el('canvas', { width: 170, height: 160 }).getContext('2d', { willReadFrequently: true });
+  tiny.imageSmoothingQuality = 'high';
+  tiny.drawImage(picture, 0, 0, 170, 160);
+  return fingerprint(tiny.getImageData(0, 0, 170, 160).data, width / height);
+}
+
+// --- the same picture from two places is kept once ---
+// shortcut: the skipped copy's id is remembered on this device only; another device reads it once more and skips it again
+const TWINS_KEY = 'findmypic-twins';
+const twins = JSON.parse(localStorage.getItem(TWINS_KEY) ?? '{}');
+const saved = new Map(); // added since the library was last loaded
+let checking = Promise.resolve();
+// ids that need no import: in the library, or a copy of a photo that still is
+function knownIds() {
+  const have = new Set(library.map((p) => p.id));
+  for (const [copy, original] of Object.entries(twins)) if (have.has(original)) have.add(copy);
+  return have;
+}
+// photos added before fingerprints were kept learn theirs from the stored thumbnail, before the next import
+async function fillPrints(say) {
+  const missing = library.filter((p) => !p.fp);
+  for (const [i, p] of missing.entries()) {
+    say(`กำลังจำลายนิ้วมือรูปเดิม ${i + 1}/${missing.length}…`);
+    try {
+      const bitmap = await createImageBitmap(await (await fetch(thumbUrl(p.thumb_path))).blob());
+      p.fp = printOf(bitmap, bitmap.width, bitmap.height);
+      bitmap.close();
+      if (p.fp) await sb.from('photos').update({ fp: p.fp }).eq('id', p.id);
+    } catch (error) {
+      console.error(p.id, error.message);
+    }
+  }
+}
+async function findTwin(id, fp, faces) {
+  for (const p of [...library, ...saved.values()]) {
+    if (p.id === id || !samePicture(p.fp, fp)) continue;
+    // a removed photo has had its faces erased: the picture alone keeps its copy out
+    if (p.hidden) return p;
+    const theirs = p.ds ?? must(await sb.from('faces').select('embedding512').eq('photo_id', p.id)).map((f) => JSON.parse(f.embedding512));
+    if (sameFaces(faces.map((f) => f.d), theirs)) return p;
+  }
+  return null;
+}
+
+// false = skipped as a copy of a photo already here
+async function savePhoto({ id, name, link = null, album = null, albumLink = null, postLink = null, postText = null, taken = null }, { faces, blob, fp }) {
+  // one check at a time, or two copies saving together would both get in
+  const turn = checking.then(async () => {
+    const twin = fp && await findTwin(id, fp, faces);
+    if (!twin) saved.set(id, { id, fp, ds: faces.map((f) => f.d) });
+    return twin;
+  });
+  checking = turn.catch(() => {});
+  const twin = await turn;
+  if (twin) {
+    // the Facebook copy knows its post; the photo that stays learns it
+    if (postLink && !twin.post_link) {
+      await sb.from('photos').update({ fb_link: link, post_link: postLink, post_text: postText }).eq('id', twin.id);
+    }
+    twins[id] = twin.id;
+    localStorage.setItem(TWINS_KEY, JSON.stringify(twins));
+    return false;
+  }
   const path = `${crypto.randomUUID()}.jpg`;
-  must(await sb.storage.from('thumbs').upload(path, blob, { contentType: 'image/jpeg' }));
   try {
-    must(await sb.from('photos').insert({ id, name, fb_link: link, thumb_path: path, album, album_link: albumLink, post_link: postLink, post_text: postText, taken_at: taken }));
+    must(await sb.storage.from('thumbs').upload(path, blob, { contentType: 'image/jpeg' }));
+    must(await sb.from('photos').insert({ id, name, fb_link: link, thumb_path: path, album, album_link: albumLink, post_link: postLink, post_text: postText, taken_at: taken, fp }));
     if (faces.length) {
       const rows = faces.map((f) => ({ photo_id: id, embedding512: JSON.stringify(f.d), box: f.box, model: 'arcface-w600k_mbf' }));
       const { error } = await sb.from('faces').insert(rows);
@@ -1232,9 +1296,11 @@ async function savePhoto({ id, name, link = null, album = null, albumLink = null
       }
     }
   } catch (error) {
+    saved.delete(id);
     await sb.storage.from('thumbs').remove([path]);
     throw error;
   }
+  return true;
 }
 
 const addPhoto = async (meta, image) => savePhoto(meta, await readPhoto(image));
@@ -1337,7 +1403,7 @@ let countRun = 0;
 $('fb-total-go').onclick = async () => {
   if (!fbToken) return;
   const run = ++countRun;
-  const known = new Set(library.map((p) => p.id));
+  const known = knownIds();
   let total = 0;
   let have = 0;
   $('fb-total-go').disabled = true;
@@ -1414,7 +1480,11 @@ $('sync-button').onclick = async () => {
   stopSync = false;
   Object.assign($('sync-stop'), { hidden: false, disabled: false });
   $('fb-count').hidden = false;
+  saved.clear();
+  await fillPrints((text) => ($('sync-status').textContent = text));
   const known = new Map(library.map((p) => [p.id, p]));
+  for (const id of knownIds()) if (!known.has(id)) known.set(id, { post_link: 'copy' });
+  let copies = 0;
   // how far the last import got, per Page and source, on this device
   const from = $('fb-source').value;
   const markKey = `findmypic-sync:${fbPage}:${from}`;
@@ -1480,9 +1550,13 @@ $('sync-button').onclick = async () => {
           const photo = await readPhoto(value);
           read++;
           const job = savePhoto(item, photo)
-            .then(() => {
-                n.added++;
-                known.set(item.id, { post_link: item.postLink });
+            .then((added) => {
+                if (added) n.added++;
+                else {
+                  n.skipped++;
+                  copies++;
+                }
+                known.set(item.id, { post_link: added ? item.postLink : 'copy' });
               }, (error) => fail(item, error))
             .finally(() => {
               saving.delete(job);
@@ -1498,7 +1572,7 @@ $('sync-button').onclick = async () => {
     }
     await Promise.all(saving);
     if (remembers && !stopped && !stopSync) localStorage.setItem(markKey, JSON.stringify({ done: true }));
-    message = `${stopped ? `หยุดเพราะ${stopped}` : stopSync ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${filled ? ` · เติมข้อมูลโพสต์ให้รูปเดิม ${filled} รูป` : ''}`;
+    message = `${stopped ? `หยุดเพราะ${stopped}` : stopSync ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${filled ? ` · เติมข้อมูลโพสต์ให้รูปเดิม ${filled} รูป` : ''}${copies ? ` · ข้ามรูปซ้ำจากแหล่งอื่น ${copies} รูป` : ''}`;
   } catch (error) {
     // photos already read are still being saved: let them finish before counting
     await Promise.all(saving);
@@ -1534,7 +1608,7 @@ function driveRefresh() {
 let driveFound = null;
 let driveBusy = false;
 function driveFresh() {
-  const have = new Set(library.map((p) => p.id));
+  const have = knownIds();
   return (driveFound?.photos ?? []).filter((p) => !have.has(p.id));
 }
 function driveButtons() {
@@ -1591,7 +1665,7 @@ $('drive-check').onclick = async () => {
   driveStart();
   $('drive-count').hidden = $('drive-albums').hidden = true;
   driveSay('กำลังตรวจโฟลเดอร์…');
-  const have = new Set(library.map((p) => p.id));
+  const have = knownIds();
   const photos = new Map();
   let unreadable = 0;
   let message;
@@ -1631,6 +1705,9 @@ $('drive-go').onclick = async () => {
   const todo = driveFresh();
   if (!todo.length) return;
   driveStart();
+  saved.clear();
+  await fillPrints(driveSay);
+  let copies = 0;
   const n = { seen: driveFound.photos.length, added: 0, skipped: driveFound.photos.length - todo.length, failed: 0 };
   const show = () => driveShow(n);
   show();
@@ -1656,7 +1733,13 @@ $('drive-go').onclick = async () => {
         const photo = await readPhoto(value);
         read++;
         const job = savePhoto(item, photo)
-          .then(() => n.added++, (error) => {
+          .then((added) => {
+            if (added) n.added++;
+            else {
+              n.skipped++;
+              copies++;
+            }
+          }, (error) => {
             console.error(item.id, error.message);
             n.failed++;
           })
@@ -1673,7 +1756,7 @@ $('drive-go').onclick = async () => {
       show();
     }
     await Promise.all(saving);
-    message = `${stopped ? `หยุดเพราะ${stopped}` : stopDrive ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป`;
+    message = `${stopped ? `หยุดเพราะ${stopped}` : stopDrive ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${copies ? ` · ข้ามรูปซ้ำ ${copies} รูป` : ''}`;
   } catch (error) {
     await Promise.all(saving);
     message = `ดึงรูปไม่จบ: ${explainDrive(error)} (เพิ่มไปแล้ว ${n.added} รูป)`;
@@ -1687,7 +1770,10 @@ $('drive-go').onclick = async () => {
 
 $('files').onchange = async (e) => {
   const files = [...e.target.files];
-  const known = new Set(library.map((p) => p.id));
+  const known = knownIds();
+  saved.clear();
+  await fillPrints((text) => ($('upload-status').textContent = text));
+  let copies = 0;
   const failed = [];
   let added = 0;
   let stopped = '';
@@ -1704,7 +1790,7 @@ $('files').onchange = async (e) => {
     if (added % SPACE_EVERY === 0 && (stopped = await noRoom())) break;
     added++;
     try {
-      await addPhoto({ id, name: file.name, album: $('album-name').value.trim() || null }, file);
+      if (!await addPhoto({ id, name: file.name, album: $('album-name').value.trim() || null }, file)) copies++;
     } catch (error) {
       console.error(file.name, error);
       failed.push(file.name);
@@ -1713,7 +1799,7 @@ $('files').onchange = async (e) => {
   e.target.value = '';
   busy(false);
   bar.hidden = true;
-  $('upload-status').textContent = stopped ? `หยุดอัปโหลด: ${stopped} (เพิ่มไปแล้ว ${added - failed.length} รูป)` : `เสร็จแล้ว ${files.length - failed.length}/${files.length} รูป (รูปที่เคยเพิ่มแล้วจะข้าม)${failed.length ? ` · อัปโหลดไม่ได้: ${failed.join(', ')}` : ''}`;
+  $('upload-status').textContent = stopped ? `หยุดอัปโหลด: ${stopped} (เพิ่มไปแล้ว ${added - failed.length} รูป)` : `เสร็จแล้ว ${files.length - failed.length}/${files.length} รูป (รูปที่เคยเพิ่มแล้วจะข้าม)${copies ? ` · ข้ามรูปซ้ำ ${copies} รูป` : ''}${failed.length ? ` · อัปโหลดไม่ได้: ${failed.join(', ')}` : ''}`;
   await loadAdmin();
 };
 

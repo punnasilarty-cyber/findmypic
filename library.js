@@ -263,3 +263,52 @@ export const shareBatch = (total, done) => {
   const which = total <= 10 ? `${total} รูป` : `รูปที่ ${from + 1}–${to} จาก ${total}`;
   return { from, to, label: `บันทึก/แชร์ลงมือถือ (${which})` };
 };
+
+// A picture's fingerprint, to spot the same photo coming from two places (Facebook re-sizes and re-compresses it,
+// so the bytes differ). "width/height|256 bits": is each cell of a 17 x 16 grey grid brighter than the one before it.
+// rgba is the picture drawn at 170 x 160, so every cell is the average of a 10 x 10 block.
+export function fingerprint(rgba, aspect) {
+  const grid = new Float64Array(17 * 16);
+  for (let y = 0; y < 160; y++) {
+    for (let x = 0; x < 170; x++) {
+      const i = (y * 170 + x) * 4;
+      grid[Math.floor(y / 10) * 17 + Math.floor(x / 10)] += (rgba[i] * 299 + rgba[i + 1] * 587 + rgba[i + 2] * 114) / 100000;
+    }
+  }
+  let hex = '';
+  let set = 0;
+  for (let y = 0; y < 16; y++) {
+    let row = 0;
+    for (let x = 0; x < 16; x++) {
+      const bit = grid[y * 17 + x + 1] > grid[y * 17 + x] + 1 ? 1 : 0;
+      row = (row << 1) | bit;
+      set += bit;
+    }
+    hex += row.toString(16).padStart(4, '0');
+  }
+  // a nearly flat picture says nothing about itself, and would match every other flat one
+  return set < 24 ? null : `${aspect.toFixed(3)}|${hex}`;
+}
+
+// strict on purpose: a duplicate that slips through costs a little space, a skipped photo is lost
+export const SAME_BITS = 10;
+export function bitsApart(a, b) {
+  let apart = 0;
+  for (let i = 0; i < 64; i += 4) {
+    for (let v = parseInt(a.slice(i, i + 4), 16) ^ parseInt(b.slice(i, i + 4), 16); v; v &= v - 1) apart++;
+  }
+  return apart;
+}
+// A matching fingerprint is not enough: two certificates on one template differ by only a few bits.
+// So the faces must agree too. a and b are lists of face numbers; a copy's faces are almost identical.
+export function sameFaces(a, b) {
+  const [few, many] = a.length <= b.length ? [a, b] : [b, a];
+  if (few.length < many.length * 0.7) return false;
+  return few.every((f) => many.some((g) => Math.hypot(...f.map((v, i) => v - g[i])) < 0.7));
+}
+export function samePicture(a, b) {
+  if (!a || !b) return false;
+  const [ra, ha] = a.split('|');
+  const [rb, hb] = b.split('|');
+  return Math.abs(ra - rb) <= ra * 0.015 && bitsApart(ha, hb) <= SAME_BITS;
+}

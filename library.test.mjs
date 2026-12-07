@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, space, shareBatch, dedupe } from './library.js';
+import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, space, shareBatch, dedupe, fingerprint, samePicture, sameFaces } from './library.js';
 
 const photos = [
   { id: 'fb:1', name: 'กีฬาสี', hidden: false, indexed_at: '2026-01-01', faces: 5 },
@@ -173,3 +173,31 @@ test('a picture posted twice shows once, with the copy that knows its post', () 
   assert.deepEqual(dedupe(rows).map((r) => r.photo_id), ['b', 'c', 'd', 'e', 'f']);
   assert.deepEqual(dedupe([]), []);
 });
+
+// a 170 x 160 grey picture from a brightness function over the 17 x 16 grid
+const picture = (at) => {
+  const rgba = new Uint8ClampedArray(170 * 160 * 4);
+  for (let y = 0; y < 160; y++) {
+    for (let x = 0; x < 170; x++) rgba.fill(at(Math.floor(x / 10), Math.floor(y / 10)), (y * 170 + x) * 4, (y * 170 + x) * 4 + 3);
+  }
+  return rgba;
+};
+
+test('a re-compressed copy has the same fingerprint; another picture or shape does not', () => {
+  const one = (x, y) => ((x * 53 + y * 97) % 23) * 11;
+  const a = fingerprint(picture(one), 1.5);
+  assert.ok(samePicture(a, fingerprint(picture((x, y) => one(x, y) + ((x + y) % 2)), 1.5)));
+  assert.ok(!samePicture(a, fingerprint(picture((x, y) => ((x * 31 + y * 7) % 19) * 13), 1.5)));
+  assert.ok(!samePicture(a, fingerprint(picture(one), 0.75)));
+  assert.equal(fingerprint(picture(() => 128), 1.5), null);
+  assert.ok(!samePicture(null, a));
+});
+
+test('copies must also agree on the faces', () => {
+  const face = (i) => Array.from({ length: 8 }, (_, k) => (k === i ? 1 : 0));
+  assert.ok(sameFaces([], []));
+  assert.ok(sameFaces([face(0), face(1)], [face(1), face(0)]));
+  assert.ok(!sameFaces([face(0)], [face(1)]));
+  assert.ok(!sameFaces([face(0)], []));
+});
+
