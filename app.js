@@ -1807,8 +1807,9 @@ $('files').onchange = async (e) => {
 async function loadPeople() {
   const [users, admins] = await Promise.all([
     sb.rpc('list_users').then(must),
-    sb.from('admins').select('email, added_by, added_at').order('added_at').then(must),
+    sb.from('admins').select('email, added_by, added_at, locked').order('added_at').then(must),
   ]);
+  const locked = new Set(admins.filter((a) => a.locked).map((a) => a.email));
   const seen = new Set(users.map((u) => u.email.toLowerCase()));
   // admins added by email who have not signed in yet
   const waiting = admins.filter((a) => !seen.has(a.email))
@@ -1830,9 +1831,10 @@ async function loadPeople() {
         el('div', { textContent: [u.number && `#${u.number}`, u.name, email].filter(Boolean).join(' · ') }),
         ...lines.filter(Boolean).map((textContent) => el('div', { className: 'meta', textContent }))),
     ];
-    if (u.is_admin) kids.push(el('span', { className: u.waiting ? 'badge wait' : 'badge', textContent: 'แอดมิน' }));
+    if (u.is_admin) kids.push(el('span', { className: u.waiting ? 'badge wait' : 'badge', textContent: locked.has(email) ? 'แอดมินหลัก' : 'แอดมิน' }));
     if (email === me) kids.push(el('span', { className: 'meta', textContent: '(คุณ)' }));
-    else {
+    // the database refuses to remove a locked admin, so no button is offered
+    else if (!locked.has(email)) {
       const b = el('button', { className: u.is_admin ? 'button small danger' : 'button small', type: 'button',
         textContent: u.is_admin ? 'ถอดแอดมิน' : 'ตั้งเป็นแอดมิน' });
       b.onclick = async () => {
