@@ -1241,8 +1241,8 @@ const addPhoto = async (meta, image) => savePhoto(meta, await readPhoto(image));
 
 function busy(on) {
   $('files').disabled = on || !ready || !isStaff;
-  $('drive-connect').disabled = $('drive-folder').disabled = on;
-  $('drive-go').disabled = on || !ready || !isStaff || !driveAccess();
+  $('drive-connect').disabled = $('drive-folder').disabled = driveBusy = on;
+  driveButtons();
   $('check-button').disabled = $('token').disabled = $('fb-source').disabled = $('sync-fresh').disabled = on;
   $('sync-button').disabled = on || !ready || !isStaff || !fbToken;
 }
@@ -1528,7 +1528,21 @@ function driveAccess() {
 function driveRefresh() {
   const kept = driveAccess() && JSON.parse(sessionStorage.getItem(DRIVE_KEY));
   $('drive-pill').textContent = kept ? `เชื่อมต่อแล้ว · อีก ${Math.max(1, Math.round((kept.until - Date.now()) / 60000))} นาที` : 'ยังไม่เชื่อมต่อ';
-  $('drive-go').disabled = !kept || !ready || !isStaff;
+  driveButtons();
+}
+// what the last check of the folder found; cleared when the link changes
+let driveFound = null;
+let driveBusy = false;
+function driveFresh() {
+  const have = new Set(library.map((p) => p.id));
+  return (driveFound?.photos ?? []).filter((p) => !have.has(p.id));
+}
+function driveButtons() {
+  const off = driveBusy || !ready || !isStaff || !driveAccess();
+  const count = driveFresh().length;
+  $('drive-check').disabled = off;
+  $('drive-go').disabled = off || !count;
+  $('drive-go').textContent = count ? `2. ดึงรูปใหม่ ${count.toLocaleString('th-TH')} รูป` : '2. ดึงรูป';
 }
 function keepDriveAccess(session) {
   if (sessionStorage.getItem(`${DRIVE_KEY}-want`) && session?.provider_token) {
@@ -1553,54 +1567,96 @@ $('drive-stop').onclick = () => {
   stopDrive = true;
   $('drive-stop').disabled = true;
 };
-$('drive-go').onclick = async () => {
-  const root = folderId($('drive-folder').value);
-  if (!root) return driveSay('วางลิงก์โฟลเดอร์ Google Drive ก่อน (ลิงก์ที่มีคำว่า /folders/)');
-  if (!libraryOk) return driveSay('รายการรูปในคลังยังโหลดไม่สำเร็จ กด "ลองใหม่" ด้านบนก่อนดึง');
-  const token = driveAccess();
-  if (!token) return driveSay('การเชื่อม Drive หมดอายุ กด "เชื่อม Google Drive" ใหม่');
+$('drive-folder').oninput = () => {
+  driveFound = null;
+  $('drive-count').hidden = $('drive-albums').hidden = true;
+  driveSay('');
+  driveButtons();
+};
+function driveStart() {
   busy(true);
   stopDrive = false;
   Object.assign($('drive-stop'), { hidden: false, disabled: false });
-  $('drive-count').hidden = false;
-  const known = new Set(library.map((p) => p.id));
-  const n = { seen: 0, added: 0, skipped: 0, failed: 0 };
-  const show = () => Object.entries(n).forEach(([key, v]) => ($(`drive-${key}`).textContent = v));
+}
+const driveShow = (n) => Object.entries(n).forEach(([key, v]) => ($(`drive-${key}`).textContent = v));
+
+// step 1: list the folder only, nothing is downloaded or saved
+$('drive-check').onclick = async () => {
+  const root = folderId($('drive-folder').value);
+  if (!root) return driveSay('วางลิงก์โฟลเดอร์ Google Drive ก่อน (ลิงก์ที่มีคำว่า /folders/)');
+  if (!libraryOk) return driveSay('รายการรูปในคลังยังโหลดไม่สำเร็จ กด "ลองใหม่" ด้านบนก่อนตรวจ');
+  const token = driveAccess();
+  if (!token) return driveSay('การเชื่อม Drive หมดอายุ กด "เชื่อม Google Drive" ใหม่');
+  driveFound = null;
+  driveStart();
+  $('drive-count').hidden = $('drive-albums').hidden = true;
+  driveSay('กำลังตรวจโฟลเดอร์…');
+  const have = new Set(library.map((p) => p.id));
+  const photos = new Map();
+  let unreadable = 0;
+  let message;
+  try {
+    for await (const item of drivePhotos(token, root, fetch, () => unreadable++)) {
+      if (stopDrive) break;
+      photos.set(item.id, item);
+      if (photos.size % 100 === 0) driveSay(`กำลังตรวจโฟลเดอร์… เจอแล้ว ${photos.size.toLocaleString('th-TH')} รูป`);
+    }
+    driveFound = { photos: [...photos.values()], unreadable };
+    const albums = new Map();
+    for (const p of driveFound.photos) {
+      const album = albums.get(p.album) ?? { all: 0, fresh: 0 };
+      album.all++;
+      if (!have.has(p.id)) album.fresh++;
+      albums.set(p.album, album);
+    }
+    $('drive-albums').replaceChildren(...[...albums].map(([name, a]) => el('li', {}, el('span', { textContent: name }), el('b', { textContent: `${a.all} รูป · ใหม่ ${a.fresh}` }))));
+    $('drive-albums').hidden = !albums.size;
+    const fresh = driveFresh().length;
+    driveShow({ seen: photos.size, added: 0, skipped: photos.size - fresh, failed: 0 });
+    $('drive-count').hidden = false;
+    message = `${stopDrive ? 'หยุดตรวจก่อนครบ' : 'ตรวจครบแล้ว'} เจอ ${photos.size} รูป ใน ${albums.size} โฟลเดอร์ · ${fresh ? `รูปใหม่ ${fresh} รูป กดปุ่มดึงรูปได้เลย` : 'ไม่มีรูปใหม่ให้ดึง'}${unreadable ? ` · เปิดไม่ได้ ${unreadable} ไฟล์ (เช่น HEIC)` : ''}`;
+  } catch (error) {
+    message = `ตรวจโฟลเดอร์ไม่สำเร็จ: ${explainDrive(error)}`;
+  }
+  driveSay(message);
+  $('drive-stop').hidden = true;
+  busy(false);
+};
+
+// step 2: download and read only the new photos from that check
+$('drive-go').onclick = async () => {
+  if (!libraryOk) return driveSay('รายการรูปในคลังยังโหลดไม่สำเร็จ กด "ลองใหม่" ด้านบนก่อนดึง');
+  const token = driveAccess();
+  if (!token) return driveSay('การเชื่อม Drive หมดอายุ กด "เชื่อม Google Drive" ใหม่');
+  const todo = driveFresh();
+  if (!todo.length) return;
+  driveStart();
+  const n = { seen: driveFound.photos.length, added: 0, skipped: driveFound.photos.length - todo.length, failed: 0 };
+  const show = () => driveShow(n);
   show();
   driveSay('กำลังเตรียมตัวอ่านใบหน้า…');
   const reader = (await useGpu()) ? 'การ์ดจอช่วย' : 'CPU';
   const saving = new Set();
-  let unreadable = 0;
   let begun = 0;
   let read = 0;
   let stopped = '';
   let message;
   const since = performance.now();
-  const download = async (item) => (known.has(item.id) ? null : driveBlob(token, item.fileId));
   try {
     // shortcut: 3 downloads and 2 saves at a time, as the Facebook import does
-    for await (const { item, value, error: lost } of ahead(drivePhotos(token, root, fetch, () => unreadable++), 3, download)) {
+    for await (const { item, value, error: lost } of ahead(todo, 3, (item) => driveBlob(token, item.fileId))) {
       if (stopDrive) break;
-      n.seen++;
-      if (known.has(item.id)) {
-        n.skipped++;
-        show();
-        continue;
-      }
       // a refused token would fail every photo after it: stop and say so
       if (lost?.status === 401 || lost?.status === 403) throw lost;
       if (begun++ % SPACE_EVERY === 0 && (stopped = await noRoom())) break;
       const pace = read ? ` · รูปละ ${((performance.now() - since) / 1000 / read).toFixed(1)} วินาที` : '';
-      driveSay(`กำลังอ่านรูป ${item.name} (${item.album})… · ${reader}${pace}`);
+      driveSay(`กำลังอ่านรูป ${begun}/${todo.length}: ${item.name} (${item.album}) · ${reader}${pace}`);
       try {
         if (lost) throw lost;
         const photo = await readPhoto(value);
         read++;
         const job = savePhoto(item, photo)
-          .then(() => {
-            n.added++;
-            known.add(item.id);
-          }, (error) => {
+          .then(() => n.added++, (error) => {
             console.error(item.id, error.message);
             n.failed++;
           })
@@ -1617,7 +1673,7 @@ $('drive-go').onclick = async () => {
       show();
     }
     await Promise.all(saving);
-    message = `${stopped ? `หยุดเพราะ${stopped}` : stopDrive ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป${unreadable ? ` · ข้ามไฟล์ที่เปิดไม่ได้ ${unreadable} ไฟล์ (เช่น HEIC)` : ''}`;
+    message = `${stopped ? `หยุดเพราะ${stopped}` : stopDrive ? 'หยุดแล้ว' : 'ดึงครบแล้ว'} เพิ่มรูปใหม่ ${n.added} รูป`;
   } catch (error) {
     await Promise.all(saving);
     message = `ดึงรูปไม่จบ: ${explainDrive(error)} (เพิ่มไปแล้ว ${n.added} รูป)`;
@@ -1626,6 +1682,7 @@ $('drive-go').onclick = async () => {
   $('drive-stop').hidden = true;
   busy(false);
   await loadAdmin();
+  driveButtons();
 };
 
 $('files').onchange = async (e) => {

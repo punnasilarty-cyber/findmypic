@@ -520,7 +520,7 @@ progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-c
 }
 
 #google { width: 100%; justify-content: center; }
-#album-name, #drive-folder { min-height: 44px; padding: 6px 12px; margin-bottom: 10px; font: inherit; border: 1.5px solid #bdb9aa; border-radius: 10px; background: #fff; color: var(--text); }
+#album-name, #drive-folder { min-height: 44px; padding: 6px 12px; margin-bottom: 10px; font: inherit; border: 1.5px solid #bdb9aa; border-radius: 10px; background: #fff; color: #222228; }
 
 /* two plain steps: a switch, then two big choices */
 .actions { gap: 10px; }
@@ -1164,3 +1164,8 @@ a, button, summary, label, select, input, .button, .upload span { touch-action: 
 .button.primary:active, .upload span:active { background: var(--yellow-deep); }
 /* the two text layers fade on the GPU, so the fade does not repaint their big shadows */
 .story-intro, .story-end { will-change: opacity; }
+
+.drive-albums { list-style: none; margin: 0 0 12px; padding: 0; max-height: 220px; overflow-y: auto; font-size: 14px; }
+.drive-albums[hidden] { display: none; }
+.drive-albums li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.drive-albums b { white-space: nowrap; font-variant-numeric: tabular-nums; }

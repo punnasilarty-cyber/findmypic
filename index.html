@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=e86c28d7">
+  <link rel="stylesheet" href="style.css?v=b7cdf56d">
 </head>
 <body>
   <div id="boot">
@@ -523,7 +523,7 @@
                   <li><b>เชื่อมบัญชี</b> กดปุ่มด้านล่าง เลือกบัญชี Google เดิม แล้วกดอนุญาตให้อ่านไฟล์ใน Drive</li>
                   <li><b>คัดลอกลิงก์โฟลเดอร์</b> ใน Drive คลิกขวาที่โฟลเดอร์ เลือก แชร์ แล้ว คัดลอกลิงก์ (ต้องเป็นโฟลเดอร์ที่บัญชีนี้เปิดดูได้)</li>
                   <li><b>วางลิงก์</b> ในช่องด้านล่าง ต้องมีคำว่า /folders/ อยู่ในลิงก์</li>
-                  <li><b>กดดึงรูป</b> แล้วรอจนขึ้นว่า ดึงครบแล้ว อย่าปิดหน้านี้ กดหยุดได้ รูปที่เคยดึงแล้วจะข้ามเอง</li>
+                  <li><b>กดตรวจรูป</b> ดูว่ามีกี่รูป รูปใหม่กี่รูป แล้ว<b>กดดึงรูป</b> รอจนขึ้นว่า ดึงครบแล้ว อย่าปิดหน้านี้ กดหยุดได้ รูปที่เคยดึงแล้วจะข้ามเอง</li>
                 </ol></details>
                 <div class="row">
                   <button type="button" class="button" id="drive-connect"><svg class="gd" viewBox="0 0 87.3 78" aria-hidden="true"><use href="#gd"/></svg>เชื่อม Google Drive</button>
@@ -532,7 +532,8 @@
                 <input type="text" id="drive-folder" autocomplete="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
                 <p class="note">ไฟล์ที่ดึงได้: JPG, PNG, WebP (HEIC ข้าม) · การเชื่อมอยู่ได้ราว 1 ชั่วโมง ไม่ถูกเก็บในฐานข้อมูล · ดึงรูปเมื่อโรงเรียนแจ้งนักเรียนและผู้ปกครองตาม<a href="privacy.html">นโยบายความเป็นส่วนตัว</a>แล้ว</p>
                 <div class="row">
-                  <button type="button" class="button primary" id="drive-go" disabled>ดึงรูปจากโฟลเดอร์นี้</button>
+                  <button type="button" class="button" id="drive-check" disabled>1. ตรวจรูปในโฟลเดอร์</button>
+                  <button type="button" class="button primary" id="drive-go" disabled>2. ดึงรูป</button>
                   <button type="button" class="button" id="drive-stop" hidden>หยุด</button>
                 </div>
                 <dl class="fb-count" id="drive-count" hidden>
@@ -541,6 +542,7 @@
                   <div><dt>มีอยู่แล้ว</dt><dd id="drive-skipped">0</dd></div>
                   <div><dt>ไม่สำเร็จ</dt><dd id="drive-failed">0</dd></div>
                 </dl>
+                <ul class="drive-albums" id="drive-albums" aria-label="รูปในแต่ละโฟลเดอร์" hidden></ul>
                 <p id="drive-status" role="status" aria-live="polite"></p>
               </div>
               <div class="card">
@@ -693,6 +695,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=17d3f609"></script>
-  <script type="module" src="app.js?v=38dc02ac"></script>
+  <script type="module" src="app.js?v=7e3a7de8"></script>
 </body>
 </html>
