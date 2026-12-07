@@ -913,8 +913,13 @@ async function squeeze(limit) {
   const note = $('squeeze-note');
   const buttons = [$('squeeze-try'), $('squeeze-all')];
   buttons.forEach((b) => (b.disabled = true));
-  let seen = 0, done = 0, saved = 0, failed = 0;
-  const show = () => (note.textContent = `ตรวจแล้ว ${seen} รูป · บีบแล้ว ${done} รูป · ประหยัด ${megabytes(saved)}${failed ? ` · พลาด ${failed}` : ''}`);
+  const stop = $('squeeze-stop');
+  let stopped = false;
+  stop.hidden = stop.disabled = false;
+  // the ones already on the way still finish, so no file is left half written
+  stop.onclick = () => (stopped = stop.disabled = true);
+  let seen = 0, done = 0, saved = 0, failed = 0, total = 0;
+  const show = () => (note.textContent = `ตรวจแล้ว ${seen} จาก ${total} รูป · บีบแล้ว ${done} รูป · ประหยัด ${megabytes(saved)}${failed ? ` · พลาด ${failed}` : ''}`);
   const one = async (path) => {
     const old = await (await fetch(thumbUrl(path), { cache: 'reload' })).blob();
     const bitmap = await createImageBitmap(old);
@@ -935,19 +940,23 @@ async function squeeze(limit) {
       if (rows.length < 1000) break;
     }
     const queue = paths.slice(0, limit);
-    await Promise.all(Array.from({ length: 4 }, async () => {
-      for (let path; (path = queue.shift()); ) {
+    total = queue.length;
+    // 12 at a time: the wait is the network, not this device; more only crowds a home line
+    await Promise.all(Array.from({ length: 12 }, async () => {
+      for (let path; !stopped && (path = queue.shift()); ) {
         try { await one(path); } catch { failed++; }
         seen++;
         if (seen % 10 === 0) show();
       }
     }));
     show();
+    if (stopped) note.textContent = `หยุดแล้ว · ${note.textContent}`;
     await checkSpace();
   } catch (error) {
     note.textContent = `หยุดกลางคัน: ${error.message}`;
   }
   buttons.forEach((b) => (b.disabled = false));
+  stop.hidden = true;
 }
 $('squeeze-try').onclick = () => squeeze(20);
 $('squeeze-all').onclick = () => squeeze(Infinity);
