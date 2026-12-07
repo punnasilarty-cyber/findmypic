@@ -247,3 +247,13 @@ export async function* resume(token, get, from, mark, known, enough = 200) {
   const parts = from === 'all' ? ['uploaded', 'posts'] : [from];
   for await (const item of recent((part) => pagePhotos(token, get, part), known, enough, parts)) yield { ...item, at: null };
 }
+
+// where the full-size picture lives: a Drive file downloads straight away, a Facebook photo opens on its own page
+// (we keep only a small copy). null for a photo uploaded by hand: nothing else was kept.
+// shortcut: the Drive link needs the file shared by link; otherwise Google asks the visitor to request access.
+export function originalLink(photo) {
+  const drive = /^drive:([\w-]+)$/.exec(photo.photo_id ?? photo.id ?? '')?.[1];
+  if (drive) return { href: `https://drive.google.com/uc?export=download&id=${drive}`, view: `https://drive.google.com/file/d/${drive}/view`, label: 'โหลดภาพต้นฉบับ' };
+  const href = facebookLink(photo.fb_link);
+  return href ? { href, view: href, label: 'ต้นฉบับใน Facebook ↗' } : null;
+}

@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu, ORT } from './face.js?v=cec8e369';
-import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink } from './fb.js?v=8825106e';
+import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink, originalLink } from './fb.js?v=4425b471';
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch, fingerprint, samePicture, sameFaces } from './library.js?v=00bfe045';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
@@ -217,7 +217,10 @@ function source(r) {
   if (r.post_text) rows.push(el('blockquote', { textContent: r.post_text, title: r.post_text }));
   if (facebookLink(r.post_link)) rows.push(outside(r.post_link, 'เปิดโพสต์ที่มีรูปนี้ ↗'));
   if (r.album) rows.push(el('p', {}, 'อัลบั้ม: ', facebookLink(r.album_link) ? outside(r.album_link, r.album) : r.album));
-  rows.push(facebookLink(r.fb_link) ? outside(r.fb_link, 'เปิดรูปนี้ใน Facebook ↗') : el('p', { textContent: 'รูปที่โรงเรียนอัปโหลดเอง' }));
+  const full = originalLink(r);
+  if (facebookLink(r.fb_link)) rows.push(outside(r.fb_link, 'เปิดรูปนี้ใน Facebook ↗'));
+  else if (full) rows.push(el('a', { href: full.view, textContent: 'เปิดรูปนี้ใน Drive ↗', target: '_blank', rel: 'noopener' }));
+  else rows.push(el('p', { textContent: 'รูปที่โรงเรียนอัปโหลดเอง' }));
   return el('div', { className: 'source' }, ...rows);
 }
 
@@ -599,6 +602,9 @@ function showPhoto(i) {
   // the admin library opens here too: no match, so nothing about "me"
   $('viewer-ring').hidden = $('viewer-yes').hidden = $('viewer-notme').hidden = $('viewer-remove').hidden = r.distance == null;
   yesLabel(r);
+  const full = originalLink(r);
+  $('viewer-original').hidden = !full;
+  if (full) Object.assign($('viewer-original'), { href: full.href, textContent: full.label });
   Object.assign($('viewer-remove'), { textContent: 'แจ้งลบรูปนี้', disabled: false });
   // an <img> keeps showing the old photo until the new one arrives: hide it so the new ring never sits on it
   const img = $('viewer-img');

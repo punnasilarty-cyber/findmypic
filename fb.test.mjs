@@ -126,3 +126,12 @@ test('old Facebook address shapes become the ones a phone app understands', () =
   assert.equal(facebookLink('https://evil.example/110_185'), null);
   assert.equal(facebookLink(null), null);
 });
+
+test('the original is a Drive download, a Facebook page, or nothing', async () => {
+  const { originalLink } = await import('./fb.js');
+  assert.equal(originalLink({ photo_id: 'drive:1Ab_-9' }).href, 'https://drive.google.com/uc?export=download&id=1Ab_-9');
+  assert.equal(originalLink({ id: 'drive:xyz' }).view, 'https://drive.google.com/file/d/xyz/view');
+  assert.equal(originalLink({ id: 'fb:1', fb_link: 'https://www.facebook.com/photo?fbid=1' }).label, 'ต้นฉบับใน Facebook ↗');
+  assert.equal(originalLink({ id: 'drive:a&b=1' }), null);
+  assert.equal(originalLink({ id: 'up:1', fb_link: 'javascript:alert(1)' }), null);
+});
