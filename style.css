@@ -1169,3 +1169,18 @@ a, button, summary, label, select, input, .button, .upload span { touch-action: 
 .drive-albums[hidden] { display: none; }
 .drive-albums li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
 .drive-albums b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.drive-albums { max-height: 300px; }
+.drive-albums li { align-items: center; }
+.drive-albums label { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; font-weight: 400; cursor: pointer; overflow-wrap: anywhere; }
+.drive-albums input { flex: none; width: 18px; height: 18px; accent-color: var(--yellow-deep); }
+
+/* the link field: dashed while empty, green once it holds a folder link, red when it does not */
+#drive-folder { margin-bottom: 4px; border-width: 2px; border-color: #1a7f45; background: #e3f6e9; color: #0f3d22; font-weight: 700; }
+#drive-folder:placeholder-shown { border: 2px dashed var(--yellow-deep); background: var(--soft); color: var(--text); font-weight: 400; }
+#drive-folder::placeholder { color: var(--muted); opacity: 1; }
+#drive-folder[aria-invalid='true'] { border-color: #b42318; background: #fdeceb; color: #7a1a12; }
+.drive-link { min-height: 1.7em; margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #1a7f45; }
+#drive-folder[aria-invalid='true'] + .drive-link { color: var(--bad); }
+:root[data-theme='dark'] .drive-link { color: #7fe0a8; }
+:root[data-theme='dark'] #drive-folder[aria-invalid='true'] + .drive-link { color: var(--bad); }

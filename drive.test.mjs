@@ -51,6 +51,7 @@ test('drivePhotos walks folders and pages, names the album after the folder, and
   assert.ok(seen.every((h) => h === 'Bearer T'));
   assert.equal(got[0].link, null);
   assert.equal(got[0].fileId, 'a');
+  assert.deepEqual(got.map((p) => [p.folder, p.path]), [['root', 'กีฬาสี'], ['root', 'กีฬาสี'], ['sub', 'กีฬาสี / เดินขบวน']]);
 });
 
 test('drivePhotos refuses a file that is not a folder, and reports who is refused', async () => {

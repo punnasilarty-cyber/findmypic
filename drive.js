@@ -46,7 +46,7 @@ export async function driveBlob(token, fileId, get = fetch) {
 export async function* drivePhotos(token, root, get = fetch, onSkip = () => {}) {
   const top = await (await ask(token, `files/${encodeURIComponent(root)}?fields=id,name,mimeType&supportsAllDrives=true`, get)).json();
   if (top.mimeType !== FOLDER) throw Object.assign(new Error('ลิงก์นี้ไม่ใช่โฟลเดอร์'), { status: 404 });
-  const folders = [{ id: top.id, name: top.name }];
+  const folders = [{ id: top.id, name: top.name, path: top.name }];
   const fields = encodeURIComponent('nextPageToken,files(id,name,mimeType,createdTime,imageMediaMetadata(time))');
   for (const dir of folders) {
     let page = '';
@@ -54,9 +54,9 @@ export async function* drivePhotos(token, root, get = fetch, onSkip = () => {}) 
       const q = encodeURIComponent(`'${dir.id}' in parents and trashed=false`);
       const body = await (await ask(token, `files?q=${q}&fields=${fields}&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, get)).json();
       for (const f of body.files ?? []) {
-        if (f.mimeType === FOLDER) folders.push({ id: f.id, name: f.name });
+        if (f.mimeType === FOLDER) folders.push({ id: f.id, name: f.name, path: `${dir.path} / ${f.name}` });
         else if (IMAGES.has(f.mimeType)) {
-          yield { id: `drive:${f.id}`, fileId: f.id, name: f.name, link: null, album: dir.name, albumLink: null, postLink: null, postText: null, taken: takenAt(f) };
+          yield { id: `drive:${f.id}`, fileId: f.id, name: f.name, link: null, album: dir.name, folder: dir.id, path: dir.path, albumLink: null, postLink: null, postText: null, taken: takenAt(f) };
         } else if (f.mimeType?.startsWith('image/')) onSkip(f);
       }
       page = body.nextPageToken ?? '';

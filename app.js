@@ -6,7 +6,7 @@ import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filter
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 import { boxInFrame, zoomAt } from './hud.js?v=2f8b21fe';
-import { SCOPE, folderId, drivePhotos, driveBlob, explainDrive } from './drive.js?v=042815d7';
+import { SCOPE, folderId, drivePhotos, driveBlob, explainDrive } from './drive.js?v=43cc39fc';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -1607,14 +1607,46 @@ function driveRefresh() {
 // what the last check of the folder found; cleared when the link changes
 let driveFound = null;
 let driveBusy = false;
+const driveChosen = () => (driveFound?.photos ?? []).filter((p) => !driveFound.off.has(p.folder));
 function driveFresh() {
   const have = knownIds();
-  return (driveFound?.photos ?? []).filter((p) => !have.has(p.id));
+  return driveChosen().filter((p) => !have.has(p.id));
 }
+// one line per folder; a ticked folder is pulled
+function driveList() {
+  const have = knownIds();
+  const folders = new Map();
+  for (const p of driveFound?.photos ?? []) {
+    const f = folders.get(p.folder) ?? { path: p.path, all: 0, fresh: 0 };
+    f.all++;
+    if (!have.has(p.id)) f.fresh++;
+    folders.set(p.folder, f);
+  }
+  $('drive-albums').replaceChildren(...[...folders].map(([id, f]) => {
+    const box = el('input', { type: 'checkbox', checked: !driveFound.off.has(id) });
+    box.onchange = () => {
+      if (box.checked) driveFound.off.delete(id);
+      else driveFound.off.add(id);
+      driveButtons();
+    };
+    return el('li', {}, el('label', {}, box, el('span', { textContent: f.path })), el('b', { textContent: `${f.all} รูป · ใหม่ ${f.fresh}` }));
+  }));
+  $('drive-albums').hidden = $('drive-pick').hidden = !folders.size;
+  return folders.size;
+}
+function driveTickAll(on) {
+  if (!driveFound) return;
+  driveFound.off = new Set(on ? [] : driveFound.photos.map((p) => p.folder));
+  driveList();
+  driveButtons();
+}
+$('drive-all').onclick = () => driveTickAll(true);
+$('drive-none').onclick = () => driveTickAll(false);
 function driveButtons() {
   const off = driveBusy || !ready || !isStaff || !driveAccess();
   const count = driveFresh().length;
   $('drive-check').disabled = off;
+  for (const box of $('drive-pick').parentElement.querySelectorAll('#drive-albums input, #drive-pick button')) box.disabled = driveBusy;
   $('drive-go').disabled = off || !count;
   $('drive-go').textContent = count ? `2. ดึงรูปใหม่ ${count.toLocaleString('th-TH')} รูป` : '2. ดึงรูป';
 }
@@ -1642,8 +1674,12 @@ $('drive-stop').onclick = () => {
   $('drive-stop').disabled = true;
 };
 $('drive-folder').oninput = () => {
+  const text = $('drive-folder').value.trim();
+  const ok = Boolean(folderId(text));
+  $('drive-folder').setAttribute('aria-invalid', Boolean(text) && !ok);
+  $('drive-link').textContent = !text ? '' : ok ? '✓ ได้ลิงก์โฟลเดอร์แล้ว กดปุ่ม 1 ได้เลย' : '✗ ไม่ใช่ลิงก์โฟลเดอร์ ลิงก์ต้องมีคำว่า /folders/';
   driveFound = null;
-  $('drive-count').hidden = $('drive-albums').hidden = true;
+  $('drive-count').hidden = $('drive-albums').hidden = $('drive-pick').hidden = true;
   driveSay('');
   driveButtons();
 };
@@ -1663,7 +1699,7 @@ $('drive-check').onclick = async () => {
   if (!token) return driveSay('การเชื่อม Drive หมดอายุ กด "เชื่อม Google Drive" ใหม่');
   driveFound = null;
   driveStart();
-  $('drive-count').hidden = $('drive-albums').hidden = true;
+  $('drive-count').hidden = $('drive-albums').hidden = $('drive-pick').hidden = true;
   driveSay('กำลังตรวจโฟลเดอร์…');
   const have = knownIds();
   const photos = new Map();
@@ -1675,20 +1711,12 @@ $('drive-check').onclick = async () => {
       photos.set(item.id, item);
       if (photos.size % 100 === 0) driveSay(`กำลังตรวจโฟลเดอร์… เจอแล้ว ${photos.size.toLocaleString('th-TH')} รูป`);
     }
-    driveFound = { photos: [...photos.values()], unreadable };
-    const albums = new Map();
-    for (const p of driveFound.photos) {
-      const album = albums.get(p.album) ?? { all: 0, fresh: 0 };
-      album.all++;
-      if (!have.has(p.id)) album.fresh++;
-      albums.set(p.album, album);
-    }
-    $('drive-albums').replaceChildren(...[...albums].map(([name, a]) => el('li', {}, el('span', { textContent: name }), el('b', { textContent: `${a.all} รูป · ใหม่ ${a.fresh}` }))));
-    $('drive-albums').hidden = !albums.size;
+    driveFound = { photos: [...photos.values()], unreadable, off: new Set() };
+    const folders = driveList();
     const fresh = driveFresh().length;
     driveShow({ seen: photos.size, added: 0, skipped: photos.size - fresh, failed: 0 });
     $('drive-count').hidden = false;
-    message = `${stopDrive ? 'หยุดตรวจก่อนครบ' : 'ตรวจครบแล้ว'} เจอ ${photos.size} รูป ใน ${albums.size} โฟลเดอร์ · ${fresh ? `รูปใหม่ ${fresh} รูป กดปุ่มดึงรูปได้เลย` : 'ไม่มีรูปใหม่ให้ดึง'}${unreadable ? ` · เปิดไม่ได้ ${unreadable} ไฟล์ (เช่น HEIC)` : ''}`;
+    message = `${stopDrive ? 'หยุดตรวจก่อนครบ' : 'ตรวจครบแล้ว'} เจอ ${photos.size} รูป ใน ${folders} โฟลเดอร์ · ${fresh ? `รูปใหม่ ${fresh} รูป เอาติ๊กออกจากโฟลเดอร์ที่ไม่ดึง แล้วกดปุ่มดึงรูป` : 'ไม่มีรูปใหม่ให้ดึง'}${unreadable ? ` · เปิดไม่ได้ ${unreadable} ไฟล์ (เช่น HEIC)` : ''}`;
   } catch (error) {
     message = `ตรวจโฟลเดอร์ไม่สำเร็จ: ${explainDrive(error)}`;
   }
@@ -1708,7 +1736,8 @@ $('drive-go').onclick = async () => {
   saved.clear();
   await fillPrints(driveSay);
   let copies = 0;
-  const n = { seen: driveFound.photos.length, added: 0, skipped: driveFound.photos.length - todo.length, failed: 0 };
+  const chosen = driveChosen().length;
+  const n = { seen: chosen, added: 0, skipped: chosen - todo.length, failed: 0 };
   const show = () => driveShow(n);
   show();
   driveSay('กำลังเตรียมตัวอ่านใบหน้า…');
@@ -1765,6 +1794,7 @@ $('drive-go').onclick = async () => {
   $('drive-stop').hidden = true;
   busy(false);
   await loadAdmin();
+  driveList();
   driveButtons();
 };
 

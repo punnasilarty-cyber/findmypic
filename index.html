@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=b7cdf56d">
+  <link rel="stylesheet" href="style.css?v=02132247">
 </head>
 <body>
   <div id="boot">
@@ -517,20 +517,20 @@
                   <h2><svg class="gd" viewBox="0 0 87.3 78" aria-hidden="true"><g id="gd"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.5l5.85 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></g></svg>ดึงรูปจาก Google Drive</h2>
                   <span class="pill" id="drive-pill" role="status">ยังไม่เชื่อมต่อ</span>
                 </div>
-                <p class="note">ดึงรูปทั้งโฟลเดอร์รวมโฟลเดอร์ย่อย ใช้ชื่อโฟลเดอร์เป็นชื่อกิจกรรม อ่านอย่างเดียว ไม่แก้ไฟล์ใน Drive</p>
+                <p class="note">ตรวจทั้งโฟลเดอร์รวมโฟลเดอร์ย่อย แล้วติ๊กเลือกว่าจะดึงโฟลเดอร์ไหน ใช้ชื่อโฟลเดอร์เป็นชื่อกิจกรรม อ่านอย่างเดียว ไม่แก้ไฟล์ใน Drive</p>
                 <p class="fb-help"><a class="button small" href="drive-guide.html" target="_blank" rel="noopener">ตั้งค่าครั้งแรก (คู่มือละเอียด)</a></p>
                 <details class="drive-how"><summary>วิธีใช้ 4 ขั้นตอน</summary>
                 <ol class="drive-steps">
                   <li><b>เชื่อมบัญชี</b> กดปุ่มด้านล่าง เลือกบัญชี Google เดิม แล้วกดอนุญาตให้อ่านไฟล์ใน Drive</li>
                   <li><b>คัดลอกลิงก์โฟลเดอร์</b> ใน Drive คลิกขวาที่โฟลเดอร์ เลือก แชร์ แล้ว คัดลอกลิงก์ (ต้องเป็นโฟลเดอร์ที่บัญชีนี้เปิดดูได้)</li>
                   <li><b>วางลิงก์</b> ในช่องด้านล่าง ต้องมีคำว่า /folders/ อยู่ในลิงก์</li>
-                  <li><b>กดตรวจรูป</b> ดูว่ามีกี่รูป รูปใหม่กี่รูป แล้ว<b>กดดึงรูป</b> รอจนขึ้นว่า ดึงครบแล้ว อย่าปิดหน้านี้ กดหยุดได้ รูปที่เคยดึงแล้วจะข้ามเอง</li>
+                  <li><b>กดตรวจรูป</b> ดูว่ามีกี่รูป รูปใหม่กี่รูป ติ๊กเลือกโฟลเดอร์ แล้ว<b>กดดึงรูป</b> รอจนขึ้นว่า ดึงครบแล้ว อย่าปิดหน้านี้ กดหยุดได้ รูปที่เคยดึงแล้วจะข้ามเอง</li>
                 </ol></details>
                 <div class="row">
                   <button type="button" class="button" id="drive-connect"><svg class="gd" viewBox="0 0 87.3 78" aria-hidden="true"><use href="#gd"/></svg>เชื่อม Google Drive</button>
                 </div>
                 <label for="drive-folder">ลิงก์โฟลเดอร์ใน Drive</label>
-                <input type="text" id="drive-folder" autocomplete="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
+                <input type="text" id="drive-folder" autocomplete="off" spellcheck="false" placeholder="วางลิงก์โฟลเดอร์ตรงนี้" aria-describedby="drive-link"><p class="drive-link" id="drive-link" role="status"></p>
                 <p class="note">ไฟล์ที่ดึงได้: JPG, PNG, WebP (HEIC ข้าม) · การเชื่อมอยู่ได้ราว 1 ชั่วโมง ไม่ถูกเก็บในฐานข้อมูล · ดึงรูปเมื่อโรงเรียนแจ้งนักเรียนและผู้ปกครองตาม<a href="privacy.html">นโยบายความเป็นส่วนตัว</a>แล้ว</p>
                 <div class="row">
                   <button type="button" class="button" id="drive-check" disabled>1. ตรวจรูปในโฟลเดอร์</button>
@@ -543,6 +543,7 @@
                   <div><dt>มีอยู่แล้ว</dt><dd id="drive-skipped">0</dd></div>
                   <div><dt>ไม่สำเร็จ</dt><dd id="drive-failed">0</dd></div>
                 </dl>
+                <div class="row" id="drive-pick" hidden><button type="button" class="button small" id="drive-all">เลือกทั้งหมด</button><button type="button" class="button small" id="drive-none">ไม่เลือกเลย</button></div>
                 <ul class="drive-albums" id="drive-albums" aria-label="รูปในแต่ละโฟลเดอร์" hidden></ul>
                 <p id="drive-status" role="status" aria-live="polite"></p>
               </div>
@@ -696,6 +697,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=17d3f609"></script>
-  <script type="module" src="app.js?v=de48ce79"></script>
+  <script type="module" src="app.js?v=cc3f1c3f"></script>
 </body>
 </html>
