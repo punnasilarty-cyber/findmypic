@@ -391,6 +391,7 @@
             <button type="button" data-tab="photos" aria-pressed="false">คลังรูป</button>
             <button type="button" data-tab="requests" aria-pressed="false">คำขอลบ <span class="badge" id="req-badge" hidden></span></button>
             <button type="button" data-tab="users" aria-pressed="false">ผู้ใช้</button>
+            <button type="button" data-tab="log" aria-pressed="false">ประวัติ</button>
           </div>
           <div class="card load-error" id="load-error" role="alert" hidden>
             <p id="load-error-text"></p>
@@ -609,6 +610,13 @@
             <div id="notes" class="list"></div>
           </div>
 
+          <div data-panel="log" hidden>
+            <h2>ประวัติการจัดการ <span class="count" id="history-count"></span></h2>
+            <p class="note">ฐานข้อมูลบันทึกให้เอง แก้หรือลบจากหน้านี้ไม่ได้ · ทำอย่างเดียวกันติด ๆ กันจะรวมเป็นบรรทัดเดียว</p>
+            <p><button type="button" class="button small" id="history-reload">โหลดใหม่</button></p>
+            <div id="history" class="list"></div>
+          </div>
+
           <div data-panel="users" hidden>
             <form id="access-form" class="card">
               <h2>ใครค้นรูปได้</h2>
@@ -712,6 +720,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=17d3f609"></script>
-  <script type="module" src="app.js?v=781efa40"></script>
+  <script type="module" src="app.js?v=f1358398"></script>
 </body>
 </html>

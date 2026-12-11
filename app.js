@@ -1023,7 +1023,7 @@ $('orphans-clear').onclick = async () => {
 let libraryOk = false;
 // each part loads on its own: one that fails is named, the rest still show
 async function loadAdmin() {
-  const parts = [['รายการรูป', loadLibrary], ['คำขอลบ', loadRequests], ['ผู้ใช้', loadPeople], ['การเข้าถึง', loadAccess], ['พื้นที่', checkSpace], ['ข้อความจากผู้ใช้', loadNotes]];
+  const parts = [['รายการรูป', loadLibrary], ['คำขอลบ', loadRequests], ['ผู้ใช้', loadPeople], ['การเข้าถึง', loadAccess], ['พื้นที่', checkSpace], ['ข้อความจากผู้ใช้', loadNotes], ['ประวัติ', loadHistory]];
   const done = await Promise.allSettled(parts.map(([, load]) => load()));
   libraryOk = done[0].status === 'fulfilled';
   const failed = parts.filter((_, i) => done[i].status === 'rejected').map(([name]) => name);
@@ -1045,7 +1045,31 @@ $('load-retry').onclick = async () => {
 $('search-days').onchange = () => loadOverview().catch((error) => ($('loaded-at').textContent = error.message));
 $('reload').onclick = () => loadAdmin().catch((error) => ($('loaded-at').textContent = error.message));
 
-for (const tab of $('tabs').children) tab.onclick = () => showTab(tab.dataset.tab);
+for (const tab of $('tabs').children) tab.onclick = () => {
+  showTab(tab.dataset.tab);
+  if (tab.dataset.tab === 'log') loadHistory().catch((error) => ($('history-count').textContent = error.message));
+};
+
+// --- admin: history ---
+// [what was done, unit when one line stands for several]
+const DID = {
+  photo_add: ['เพิ่มรูป', 'รูป'], photo_delete: ['ลบรูป', 'รูป'], photo_hide: ['ซ่อนรูป', 'รูป'], photo_show: ['เอารูปกลับมา', 'รูป'],
+  admin_add: ['เพิ่มแอดมิน'], admin_delete: ['ปลดแอดมิน'], access_add: ['เพิ่มสิทธิ์ค้นรูป'], access_delete: ['เอาสิทธิ์ค้นรูปออก'],
+  request_done: ['ปิดคำขอลบ', 'รายการ'], note_done: ['อ่านข้อความติชมแล้ว', 'ข้อความ'],
+};
+async function loadHistory() {
+  const rows = must(await sb.from('admin_log').select('at, who, action, detail, n').order('at', { ascending: false }).limit(200));
+  $('history-count').textContent = rows.length ? `${rows.length} รายการล่าสุด` : '';
+  $('history').replaceChildren(...(rows.length ? rows.map((r) => {
+    const [did, unit] = DID[r.action] ?? [r.action];
+    const when = new Date(r.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+    return el('div', { className: 'item' }, el('div', { className: 'grow' },
+      el('b', { textContent: unit && (r.n > 1 || unit === 'รูป') ? `${did} ${r.n.toLocaleString('th-TH')} ${unit}` : did }),
+      el('div', { textContent: r.detail ?? '' }),
+      el('div', { className: 'meta', textContent: `${when} · ${r.who}` })));
+  }) : [el('p', { className: 'note', textContent: 'ยังไม่มีประวัติ จะเริ่มบันทึกตั้งแต่การกระทำครั้งต่อไป' })]));
+}
+$('history-reload').onclick = () => loadHistory().catch((error) => ($('history-count').textContent = error.message));
 
 // --- admin: overview ---
 let waitingRequests = 0;
