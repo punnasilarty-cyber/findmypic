@@ -14,7 +14,9 @@ globalThis.Worker = class {
   postMessage({ photo }) {
     if (!photo.stuck) setTimeout(() => this.onmessage({ data: { faces: [photo.name] } }), 5);
   }
-  terminate() {}
+  terminate() {
+    this.postMessage = () => {}; // a stopped reader never answers again
+  }
 };
 const { readFacesFast, readers, stopReaders } = await import('./readers.js');
 
@@ -26,5 +28,16 @@ test('a photo that is never answered fails, and the others still get read', asyn
   assert.match(results[0].reason.message, /อ่านใบหน้า/);
   assert.equal(results.filter((r) => r.status === 'fulfilled').length, size * 2);
   assert.equal(made, size * 2); // each stuck reader was replaced
+  await stopReaders();
+});
+
+// 2026-12-11: free readers were stopped instead of kept, so an import hung after its first photos
+test('readers that finish with nobody waiting are kept for the next photos', async () => {
+  const size = await readers();
+  for (let round = 0; round < 3; round++) {
+    const photos = Array.from({ length: size }, (_, i) => ({ name: i }));
+    const results = await Promise.all(photos.map((p) => readFacesFast(p, null, 200)));
+    assert.equal(results.length, size);
+  }
   await stopReaders();
 });

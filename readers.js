@@ -61,7 +61,8 @@ export async function readFacesFast(canvas, here, limit = READ_LIMIT) {
     clearTimeout(timer);
     const next = p.waiting.shift();
     if (next) next(worker);
-    else if (pool === p) p.idle.push(worker);
+    // `pool` holds a promise, so only stopReaders' mark says whether this pool is still in use
+    else if (!p.stopped) p.idle.push(worker);
     else worker.terminate();
   }
 }
@@ -70,5 +71,6 @@ export async function readFacesFast(canvas, here, limit = READ_LIMIT) {
 export async function stopReaders() {
   const p = await pool;
   pool = undefined;
+  if (p) p.stopped = true;
   for (const worker of p?.idle.splice(0) ?? []) worker.terminate();
 }

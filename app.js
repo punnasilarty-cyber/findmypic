@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu, ORT } from './face.js?v=5d7b4c55';
-import { readFacesFast, readers, stopReaders, READ_AHEAD } from './readers.js?v=9aeb5f07';
+import { readFacesFast, readers, stopReaders, READ_AHEAD } from './readers.js?v=d591e0fe';
 import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink, originalLink } from './fb.js?v=4425b471';
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch, fingerprint, samePicture, sameFaces } from './library.js?v=00bfe045';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
