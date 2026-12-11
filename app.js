@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
-import { loadFaceReader, readFaces, useGpu, ORT } from './face.js?v=cec8e369';
+import { loadFaceReader, readFaces, useGpu, ORT } from './face.js?v=5d7b4c55';
+import { readFacesFast, readers, stopReaders, READ_AHEAD } from './readers.js?v=4ed1405f';
 import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink, originalLink } from './fb.js?v=4425b471';
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch, fingerprint, samePicture, sameFaces } from './library.js?v=00bfe045';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
@@ -350,11 +351,32 @@ $('more-go').onclick = async () => {
   const more = found.filter((r) => !before.has(r.photo_id)).length;
   status(more ? `เจอเพิ่ม ${more} รูป ดูในผลด้านล่าง` : 'ไม่เจอรูปเพิ่มจากที่ติ๊ก ลองติ๊กรูปมุมอื่นของคุณ');
 };
-const photoFile = async (r, i) => {
-  const res = await fetch(thumbUrl(r.thumb_path));
+// the full-size Facebook photo, through the "original" function; null = only our small copy is to be had
+const originals = new Map();
+// paused 2026-12-11: true turns it on again (needs the "original" function deployed, its FB_PAGE_TOKEN, and the privacy.html line)
+let originalsOff = true; // also set when not set up or the Facebook token ran out: stop asking until the next visit
+function originalUrl(r) {
+  const id = r.photo_id ?? r.id;
+  if (originalsOff || !id?.startsWith('fb:')) return Promise.resolve(null);
+  if (!originals.has(id)) {
+    originals.set(id, sb.functions.invoke('original', { body: { id } }).then(({ data, error }) => {
+      if (error) originalsOff = true;
+      return data?.url ?? null;
+    }));
+  }
+  return originals.get(id);
+}
+async function photoBlob(r) {
+  const url = await originalUrl(r);
+  const big = url && (await fetch(url).catch(() => null));
+  const res = big?.ok ? big : await fetch(thumbUrl(r.thumb_path));
   if (!res.ok) throw new Error(res.status);
+  return res.blob();
+}
+const photoFile = async (r, i) => {
+  const blob = await photoBlob(r);
   const name = `findmypic-${String(i + 1).padStart(3, '0')}-${r.name}`.replace(/\.jpe?g$/i, '').replace(/[\\/:*?"<>|\s]+/g, '-');
-  return { name: `${name}.jpg`, bytes: new Uint8Array(await res.arrayBuffer()) };
+  return { name: `${name}.jpg`, bytes: new Uint8Array(await blob.arrayBuffer()) };
 };
 
 // straight into the phone's share sheet, so nobody has to unpack a zip
@@ -590,6 +612,7 @@ $('memories-save').onclick = async () => {
 // --- full-screen viewer for search results ---
 let viewing = [];
 let at = 0;
+let sharpen;
 function openViewer(list, i) {
   viewing = list;
   showPhoto(i);
@@ -614,6 +637,21 @@ function showPhoto(i) {
   img.onerror = () => $('viewer-photo').classList.replace('loading', 'failed'); // no ring without a photo
   img.src = thumbUrl(r.thumb_path);
   img.alt = r.name;
+  const save = $('viewer-download');
+  save.textContent = 'บันทึกรูปย่อ';
+  save.classList.remove('primary');
+  // the small copy shows at once; wait a moment so flipping fast does not ask for every photo passed by
+  clearTimeout(sharpen);
+  sharpen = setTimeout(async () => {
+    const url = await originalUrl(r);
+    if (!url || viewing[at] !== r) return;
+    $('viewer-original').hidden = true;
+    save.textContent = 'โหลดภาพต้นฉบับ';
+    save.classList.add('primary');
+    const big = new Image();
+    big.onload = () => viewing[at] === r && (img.src = url);
+    big.src = url;
+  }, 300);
   for (const next of [viewing[at - 1], viewing[at + 1]]) if (next) new Image().src = thumbUrl(next.thumb_path);
   if (r.box) placeRing($('viewer-box'), r.box);
   $('viewer-box').hidden = !r.box || !ringsOn;
@@ -757,7 +795,7 @@ $('viewer-download').onclick = async () => {
   const button = $('viewer-download');
   button.disabled = true;
   try {
-    const blob = await (await fetch(thumbUrl(r.thumb_path))).blob();
+    const blob = await photoBlob(r);
     const a = el('a', { href: URL.createObjectURL(blob), download: `findmypic-${r.name}.jpg`.replace(/[\\/:*?"<>|\s]+/g, '-') });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -1293,7 +1331,7 @@ async function readPhoto(image) {
   const bitmap = await createImageBitmap(image);
   const canvas = await shrink(bitmap, bitmap.width, bitmap.height);
   bitmap.close();
-  const faces = await readFaces(canvas, true);
+  const faces = await readFacesFast(canvas, async (c) => (await useGpu(), readFaces(c, true)));
   const small = await shrink(canvas, canvas.width, canvas.height, 800);
   const blob = await new Promise((ok) => small.toBlob(ok, 'image/jpeg', SQUEEZE_QUALITY));
   return { faces, blob, fp: printOf(small, small.width, small.height) };
@@ -1384,9 +1422,13 @@ async function savePhoto({ id, name, link = null, album = null, albumLink = null
   return true;
 }
 
-const addPhoto = async (meta, image) => savePhoto(meta, await readPhoto(image));
+const readerName = async () => {
+  const at = await readers();
+  return at ? `อ่านพร้อมกัน ${at} รูป` : (await useGpu()) ? 'การ์ดจอช่วย' : 'CPU';
+};
 
 function busy(on) {
+  if (!on) stopReaders();
   $('files').disabled = on || !ready || !isStaff;
   $('drive-connect').disabled = $('drive-folder').disabled = driveBusy = on;
   driveButtons();
@@ -1581,7 +1623,7 @@ $('sync-button').onclick = async () => {
   const show = () => Object.entries(n).forEach(([key, v]) => ($(`fb-${key}`).textContent = v));
   show();
   $('sync-status').textContent = 'กำลังเตรียมตัวอ่านใบหน้า…';
-  const reader = (await useGpu()) ? 'การ์ดจอช่วย' : 'CPU';
+  const reader = await readerName();
   $('sync-status').textContent = `กำลังขอรายการรูปจากเพจ…${how}`;
   let message;
   const saving = new Set();
@@ -1599,8 +1641,12 @@ $('sync-button').onclick = async () => {
     n.failed++;
   };
   try {
-    // shortcut: 3 downloads and 2 saves at a time; raise them only if the network is what waits
-    for await (const { item, value, error: lost } of ahead(resume(fbToken, fetch, from, mark, known), 3, download)) {
+    // shortcut: READ_AHEAD photos fetched and read at a time and 4 saves; raise saves only if the network is what waits
+    const readOne = async (item) => {
+      const blob = await download(item);
+      return blob && readPhoto(blob);
+    };
+    for await (const { item, value, error: lost } of ahead(resume(fbToken, fetch, from, mark, known), READ_AHEAD, readOne)) {
       if (stopSync) break;
       // the look at the newest photos passes many already here: do not count those again
       if (item.at === null && known.has(item.id)) continue;
@@ -1628,7 +1674,7 @@ $('sync-button').onclick = async () => {
         $('sync-status').textContent = `กำลังอ่านรูป ${item.album ? `จาก${item.bigger ? '' : 'อัลบั้ม '}${item.album}` : item.name} (${item.name})… · ${reader}${pace}${how}`;
         try {
           if (lost) throw lost;
-          const photo = await readPhoto(value);
+          const photo = value;
           read++;
           const job = savePhoto(item, photo)
             .then((added) => {
@@ -1644,7 +1690,7 @@ $('sync-button').onclick = async () => {
               show();
             });
           saving.add(job);
-          if (saving.size >= 2) await Promise.race(saving);
+          if (saving.size >= 4) await Promise.race(saving);
         } catch (error) {
           fail(item, error);
         }
@@ -1822,7 +1868,7 @@ $('drive-go').onclick = async () => {
   const show = () => driveShow(n);
   show();
   driveSay('กำลังเตรียมตัวอ่านใบหน้า…');
-  const reader = (await useGpu()) ? 'การ์ดจอช่วย' : 'CPU';
+  const reader = await readerName();
   const saving = new Set();
   let begun = 0;
   let read = 0;
@@ -1830,8 +1876,8 @@ $('drive-go').onclick = async () => {
   let message;
   const since = performance.now();
   try {
-    // shortcut: 3 downloads and 2 saves at a time, as the Facebook import does
-    for await (const { item, value, error: lost } of ahead(todo, 3, (item) => driveBlob(token, item.fileId))) {
+    // shortcut: fetched, read and saved as many at a time as the Facebook import
+    for await (const { item, value, error: lost } of ahead(todo, READ_AHEAD, async (item) => readPhoto(await driveBlob(token, item.fileId)))) {
       if (stopDrive) break;
       // a refused token would fail every photo after it: stop and say so
       if (lost?.status === 401 || lost?.status === 403) throw lost;
@@ -1840,7 +1886,7 @@ $('drive-go').onclick = async () => {
       driveSay(`กำลังอ่านรูป ${begun}/${todo.length}: ${item.name} (${item.album}) · ${reader}${pace}`);
       try {
         if (lost) throw lost;
-        const photo = await readPhoto(value);
+        const photo = value;
         read++;
         const job = savePhoto(item, photo)
           .then((added) => {
@@ -1858,7 +1904,7 @@ $('drive-go').onclick = async () => {
             show();
           });
         saving.add(job);
-        if (saving.size >= 2) await Promise.race(saving);
+        if (saving.size >= 4) await Promise.race(saving);
       } catch (error) {
         console.error(item.id, error.message);
         n.failed++;
@@ -1890,23 +1936,37 @@ $('files').onchange = async (e) => {
   let stopped = '';
   busy(true);
   const bar = $('upload-progress');
-  Object.assign(bar, { hidden: false, max: files.length, value: 0 });
+  const idOf = (file) => `file:${file.name}|${file.size}|${file.lastModified}`;
+  const todo = files.filter((file) => !known.has(idOf(file)));
+  Object.assign(bar, { hidden: false, max: todo.length || 1, value: 0 });
   $('upload-status').textContent = 'กำลังเตรียมตัวอ่านใบหน้า…';
-  await useGpu();
-  for (const [i, file] of files.entries()) {
-    bar.value = i;
-    $('upload-status').textContent = `กำลังอ่านและอัปโหลดรูป ${i + 1}/${files.length}…`;
-    const id = `file:${file.name}|${file.size}|${file.lastModified}`;
-    if (known.has(id)) continue;
+  await readers();
+  // several photos are read at once, and read ones upload in the background
+  const saving = new Set();
+  const fail = (file, error) => {
+    console.error(file.name, error);
+    failed.push(file.name);
+  };
+  for await (const { item: file, value, error: lost } of ahead(todo, READ_AHEAD, readPhoto)) {
     if (added % SPACE_EVERY === 0 && (stopped = await noRoom())) break;
     added++;
+    $('upload-status').textContent = `กำลังอ่านและอัปโหลดรูป ${added}/${todo.length}…`;
     try {
-      if (!await addPhoto({ id, name: file.name, album: $('album-name').value.trim() || null }, file)) copies++;
+      if (lost) throw lost;
+      const job = savePhoto({ id: idOf(file), name: file.name, album: $('album-name').value.trim() || null }, value)
+        .then((isNew) => isNew || copies++, (error) => fail(file, error))
+        .finally(() => {
+          saving.delete(job);
+          bar.value++;
+        });
+      saving.add(job);
+      if (saving.size >= 4) await Promise.race(saving);
     } catch (error) {
-      console.error(file.name, error);
-      failed.push(file.name);
+      fail(file, error);
+      bar.value++;
     }
   }
+  await Promise.all(saving);
   e.target.value = '';
   busy(false);
   bar.hidden = true;

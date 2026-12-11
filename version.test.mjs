@@ -20,8 +20,16 @@ test('pages point at the current version of their files', () => {
 });
 
 // modules only app.js imports: a new app.js with an old cached fb.js fails on a missing export
-const MODULES = ['match.js', 'face.js', 'fb.js', 'library.js', 'hud.js', 'drive.js'];
+const MODULES = ['match.js', 'face.js', 'fb.js', 'library.js', 'hud.js', 'drive.js', 'readers.js'];
 test('app.js imports the current version of its modules', () => {
   const app = readFileSync(new URL('app.js', import.meta.url), 'utf8');
   for (const file of MODULES) assert.ok(app.includes(`'./${file}?v=${stamp(file)}'`), `app.js: import './${file}?v=${stamp(file)}'`);
+});
+
+// the background face readers load their own copies: an old one would read faces another way
+test('the background face readers load the current face reading code', () => {
+  for (const [file, uses] of [['readers.js', 'face-worker.js'], ['face-worker.js', 'face.js']]) {
+    const code = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.ok(code.includes(`'./${uses}?v=${stamp(uses)}'`), `${file}: use './${uses}?v=${stamp(uses)}'`);
+  }
 });

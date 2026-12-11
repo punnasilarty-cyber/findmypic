@@ -171,8 +171,9 @@ async function switchToGpu() {
   return true;
 }
 
+// a worker (face-worker.js) has no page to make a canvas in
 function canvasOf(width, height) {
-  return Object.assign(document.createElement('canvas'), { width, height });
+  return self.document ? Object.assign(document.createElement('canvas'), { width, height }) : new OffscreenCanvas(width, height);
 }
 
 // RGB, centred: (v - mean) / std, channel by channel; flip mirrors left and right
