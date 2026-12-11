@@ -1,13 +1,13 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { score, combineSelfies } from './match.js?v=196151de';
 import { loadFaceReader, readFaces, useGpu, ORT } from './face.js?v=5d7b4c55';
-import { readFacesFast, readers, stopReaders, READ_AHEAD } from './readers.js?v=4ed1405f';
+import { readFacesFast, readers, stopReaders, READ_AHEAD } from './readers.js?v=9aeb5f07';
 import { resume, checkToken, explain, pageAlbums, missing, countPhotos, facebookLink, originalLink } from './fb.js?v=4425b471';
 import { filterPhotos, searchesByDay, toCsv, origin, groupCounts, months, filterResults, dedupe, inAppBrowser, wrapped, feedbackBuckets, notMeSummary, space, megabytes, ahead, byDay, zip, readPages, shareBatch, fingerprint, samePicture, sameFaces } from './library.js?v=00bfe045';
 import { SUPABASE_URL, SUPABASE_KEY, SCHOOL_NAME, SCHOOL_LOGO } from './config.js';
 import { countTo, motionOn, burst } from './fx.js';
 import { boxInFrame, zoomAt } from './hud.js?v=2f8b21fe';
-import { SCOPE, folderId, drivePhotos, driveBlob, explainDrive } from './drive.js?v=43cc39fc';
+import { SCOPE, folderId, drivePhotos, driveBlob, DOWNLOAD_LIMIT, explainDrive } from './drive.js?v=625c617b';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -1327,11 +1327,44 @@ async function loadNotes() {
 
 // --- admin: adding photos ---
 // read faces here, then store a thumbnail, the photo row and its faces in Supabase
-async function readPhoto(image) {
+// what the importers did, kept on this device so it is still there after a reload
+const LOG_KEY = 'findmypic-log';
+let workLog = JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]');
+const showLog = () => ($('log-lines').textContent = workLog.join('\n'));
+function note(text) {
+  workLog = [...workLog, `${new Date().toLocaleTimeString('th-TH')} ${text}`].slice(-600);
+  try {
+    localStorage.setItem(LOG_KEY, JSON.stringify(workLog));
+  } catch { /* storage full: the log is only on screen */ }
+  if ($('work-log').open) showLog();
+}
+// a step with no "เสร็จ" line after it is the one that hung
+async function logged(what, job) {
+  const from = performance.now();
+  const took = () => `${((performance.now() - from) / 1000).toFixed(1)} วิ`;
+  note(`${what} …`);
+  try {
+    const value = await job();
+    note(`${what} เสร็จ ${took()}`);
+    return value;
+  } catch (error) {
+    note(`${what} ไม่สำเร็จ ${took()}: ${error.message}`);
+    throw error;
+  }
+}
+$('work-log').ontoggle = showLog;
+$('log-copy').onclick = () => navigator.clipboard.writeText(workLog.join('\n')).then(() => ($('log-copy').textContent = 'คัดลอกแล้ว'));
+$('log-clear').onclick = () => {
+  workLog = [];
+  localStorage.removeItem(LOG_KEY);
+  showLog();
+};
+
+async function readPhoto(image, name = image.name ?? '') {
   const bitmap = await createImageBitmap(image);
   const canvas = await shrink(bitmap, bitmap.width, bitmap.height);
   bitmap.close();
-  const faces = await readFacesFast(canvas, async (c) => (await useGpu(), readFaces(c, true)));
+  const faces = await logged(`อ่านหน้า ${name}`, () => readFacesFast(canvas, async (c) => (await useGpu(), readFaces(c, true))));
   const small = await shrink(canvas, canvas.width, canvas.height, 800);
   const blob = await new Promise((ok) => small.toBlob(ok, 'image/jpeg', SQUEEZE_QUALITY));
   return { faces, blob, fp: printOf(small, small.width, small.height) };
@@ -1428,7 +1461,6 @@ const readerName = async () => {
 };
 
 function busy(on) {
-  if (!on) stopReaders();
   $('files').disabled = on || !ready || !isStaff;
   $('drive-connect').disabled = $('drive-folder').disabled = driveBusy = on;
   driveButtons();
@@ -1632,9 +1664,11 @@ $('sync-button').onclick = async () => {
   const since = performance.now();
   const download = async (item) => {
     if (known.has(item.id)) return null;
-    const res = await fetch(item.bigger ? await item.bigger().catch(() => item.source) : item.source);
-    if (!res.ok) throw new Error(`โหลดรูปไม่ได้ (${res.status})`);
-    return res.blob();
+    return logged(`โหลด ${item.name}`, async () => {
+      const res = await fetch(item.bigger ? await item.bigger().catch(() => item.source) : item.source, { signal: AbortSignal.timeout(DOWNLOAD_LIMIT) });
+      if (!res.ok) throw new Error(`โหลดรูปไม่ได้ (${res.status})`);
+      return res.blob();
+    });
   };
   const fail = (item, error) => {
     console.error(item.id, error.message);
@@ -1644,7 +1678,7 @@ $('sync-button').onclick = async () => {
     // shortcut: READ_AHEAD photos fetched and read at a time and 4 saves; raise saves only if the network is what waits
     const readOne = async (item) => {
       const blob = await download(item);
-      return blob && readPhoto(blob);
+      return blob && readPhoto(blob, item.name);
     };
     for await (const { item, value, error: lost } of ahead(resume(fbToken, fetch, from, mark, known), READ_AHEAD, readOne)) {
       if (stopSync) break;
@@ -1676,7 +1710,7 @@ $('sync-button').onclick = async () => {
           if (lost) throw lost;
           const photo = value;
           read++;
-          const job = savePhoto(item, photo)
+          const job = logged(`บันทึก ${item.name}`, () => savePhoto(item, photo))
             .then((added) => {
                 if (added) n.added++;
                 else {
@@ -1711,6 +1745,8 @@ $('sync-button').onclick = async () => {
     message = `ดึงรูปไม่จบ: ${why.text} (เพิ่มไปแล้ว ${n.added} รูป)`;
   }
   $('sync-status').textContent = message;
+  note(message);
+  stopReaders();
   $('sync-stop').hidden = true;
   busy(false);
   await loadAdmin();
@@ -1877,7 +1913,7 @@ $('drive-go').onclick = async () => {
   const since = performance.now();
   try {
     // shortcut: fetched, read and saved as many at a time as the Facebook import
-    for await (const { item, value, error: lost } of ahead(todo, READ_AHEAD, async (item) => readPhoto(await driveBlob(token, item.fileId)))) {
+    for await (const { item, value, error: lost } of ahead(todo, READ_AHEAD, async (item) => readPhoto(await logged(`โหลด ${item.name}`, () => driveBlob(token, item.fileId)), item.name))) {
       if (stopDrive) break;
       // a refused token would fail every photo after it: stop and say so
       if (lost?.status === 401 || lost?.status === 403) throw lost;
@@ -1888,7 +1924,7 @@ $('drive-go').onclick = async () => {
         if (lost) throw lost;
         const photo = value;
         read++;
-        const job = savePhoto(item, photo)
+        const job = logged(`บันทึก ${item.name}`, () => savePhoto(item, photo))
           .then((added) => {
             if (added) n.added++;
             else {
@@ -1917,6 +1953,8 @@ $('drive-go').onclick = async () => {
     await Promise.all(saving);
     message = `ดึงรูปไม่จบ: ${explainDrive(error)} (เพิ่มไปแล้ว ${n.added} รูป)`;
   }
+  note(message);
+  stopReaders();
   driveSay(message);
   $('drive-stop').hidden = true;
   busy(false);
@@ -1953,7 +1991,8 @@ $('files').onchange = async (e) => {
     $('upload-status').textContent = `กำลังอ่านและอัปโหลดรูป ${added}/${todo.length}…`;
     try {
       if (lost) throw lost;
-      const job = savePhoto({ id: idOf(file), name: file.name, album: $('album-name').value.trim() || null }, value)
+      const meta = { id: idOf(file), name: file.name, album: $('album-name').value.trim() || null };
+      const job = logged(`บันทึก ${file.name}`, () => savePhoto(meta, value))
         .then((isNew) => isNew || copies++, (error) => fail(file, error))
         .finally(() => {
           saving.delete(job);
@@ -1967,6 +2006,8 @@ $('files').onchange = async (e) => {
     }
   }
   await Promise.all(saving);
+  note(`อัปโหลดไฟล์จบ ${added} รูป ไม่สำเร็จ ${failed.length}`);
+  stopReaders();
   e.target.value = '';
   busy(false);
   bar.hidden = true;

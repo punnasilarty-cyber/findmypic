@@ -567,6 +567,12 @@
                 <progress id="upload-progress" hidden></progress>
                 <p id="upload-status" role="status" aria-live="polite"></p>
               </div>
+              <details class="card" id="work-log">
+                <summary>บันทึกการดึงรูป (log)</summary>
+                <p class="note">เก็บในเครื่องนี้เท่านั้น 600 บรรทัดล่าสุด ถ้าดึงค้าง ดูบรรทัดที่ขึ้น … แต่ไม่มี "เสร็จ"</p>
+                <div class="row"><button type="button" class="button small" id="log-copy">คัดลอก</button><button type="button" class="button small" id="log-clear">ล้าง</button></div>
+                <pre id="log-lines" style="max-height: 280px; overflow: auto; white-space: pre-wrap; font-size: 12px"></pre>
+              </details>
             </div>
           </div>
 
@@ -706,6 +712,6 @@
   <script type="module" src="fx.js"></script>
   <script type="module" src="pwa.js"></script>
   <script type="module" src="story.js?v=17d3f609"></script>
-  <script type="module" src="app.js?v=6da582b9"></script>
+  <script type="module" src="app.js?v=662f92ae"></script>
 </body>
 </html>

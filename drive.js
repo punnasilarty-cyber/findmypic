@@ -3,6 +3,7 @@
 const API = 'https://www.googleapis.com/drive/v3/';
 export const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const FOLDER = 'application/vnd.google-apps.folder';
+export const DOWNLOAD_LIMIT = 180_000;
 // what a browser can decode; HEIC and the rest are counted and left out
 const IMAGES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -31,14 +32,15 @@ export function explainDrive(error) {
   return error.status ? `Google Drive ตอบว่า: ${error.message}` : 'ติดต่อ Google Drive ไม่ได้ ตรวจอินเทอร์เน็ต';
 }
 
-async function ask(token, path, get) {
-  const res = await get(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+async function ask(token, path, get, signal) {
+  const res = await get(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` }, signal });
   if (!res.ok) throw driveError(res.status, await res.json().catch(() => null));
   return res;
 }
 
 export async function driveBlob(token, fileId, get = fetch) {
-  return (await ask(token, `files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, get)).blob();
+  // the limit covers the whole file, so one stuck download cannot hold up the import
+  return (await ask(token, `files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, get, AbortSignal.timeout(DOWNLOAD_LIMIT))).blob();
 }
 
 // Every picture in the folder and the folders under it, shaped like fb.js's photos so the importer treats them alike.
